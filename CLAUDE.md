@@ -4618,6 +4618,35 @@ petición se rechaza y el dispositivo borra sus claves.
 
 ---
 
+### Sesión — 2026-11-30 ✅ COMPLETADA — Dos ajustes de la revisión estética
+
+**PR:** [#902](https://github.com/georgenton/psico-platform/pull/902), squash `5bd79785` · **Servido:** Web `5bd79785`; API `eabe123a` y worker `31c843f4` sin reconstruir
+
+Jorge revisó el asunto «Privacidad del Diario y de Eco» y pidió dos ajustes de
+texto. Es **revisión en curso, no aceptación del conjunto**.
+
+- **Acceso y registro** ya no dicen «Eco funciona con inteligencia artificial y
+  se protege de otra forma». La promesa nombra sólo el diario y el botón del
+  modal sigue al lado.
+- **El modal común** deja de mostrar «Si aparece un mensaje de ayuda en
+  crisis…» en sus tres variantes. Conserva la explicación de Eco, la del diario,
+  la frase de respaldo y sus cierres. `ECO_PRIVACY_CRISIS_NOTE` sigue en
+  `@psico/types` porque el móvil la muestra.
+- **El trinquete de privacidad** ya no exige que acceso y registro expliquen Eco
+  en su propio fichero: exige que su promesa nombre el diario, que no hable de
+  Eco y que ofrezcan el modal, que sigue obligado a decir la diferencia. Tres
+  mutaciones mueren.
+
+Sin cambio en la detección ni el aviso de crisis, `/ayuda`, el cifrado, los
+límites ni la identidad. La renovación del acceso del chat, los errores antes
+del aviso de crisis y el transporte móvil siguen en la ficha §2.10.
+
+> **Un primer `pre-push` falló y no se diagnosticó**: sólo se conservó el final
+> de su salida. Las dos ejecuciones siguientes, con la salida entera guardada,
+> pasaron.
+
+---
+
 ### 🧭 Trabajo vigente — corte del 2026-11-25
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo
@@ -4628,19 +4657,19 @@ sección, manda esta sección.
 
 #### El corte — 2026-11-25, siete decisiones y lo demás en su cajón
 
-|                     |                                                                                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Qué se decide**   | **[la ficha](docs/operations/tramo-a-produccion.md)** — la **única** lista vigente: **siete** decisiones; lo demás es verificación, material o ejecución (§0)                    |
-| Servido             | API y Web en **`eabe123a`**, worker en **`31c843f4`**, leído del contenedor · `ready=true`, 71/71, listas vacías · compras y terapia cerradas, padrón y destinatarios sin cambio |
-| Aceptación estética | ⬜ tuya. [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11 y enseña **aparte** lo que cambió después                                 |
-| Ayuda en crisis     | ✅ una fuente, sólo lo acreditado · ⬜ falta quién la valide                                                                                                                     |
-| Terapia             | ✅ cerrada y servida; no es una decisión pendiente                                                                                                                               |
-| Sentry              | ✅ preparado, ensayo corregido · ⬜ sin activar: organización y región                                                                                                           |
-| Nivel 4             | ⬜ propuesta: **US$ 15 en total, todo incluido**, no autorizado                                                                                                                  |
-| Piloto B            | ⬜ dos autorizaciones separadas                                                                                                                                                  |
-| Textos públicos     | borradores en Notion, sin publicar; faltan los datos del responsable                                                                                                             |
-| Imágenes            | tres cosas distintas: archivadas y cargadas ✅ · reversión ❌ · recuperación completa ❌                                                                                         |
-| Producción          | **No existe como recurso** y no está preparada                                                                                                                                   |
+|                     |                                                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Qué se decide**   | **[la ficha](docs/operations/tramo-a-produccion.md)** — la **única** lista vigente: **siete** decisiones; lo demás es verificación, material o ejecución (§0)                                                                                                                   |
+| Servido             | API en **`eabe123a`**, Web en **`5bd79785`** (30-11, #902), worker en **`31c843f4`**, leído del contenedor · `ready=true`, 71/71, listas vacías · compras y terapia cerradas, padrón y destinatarios sin cambio                                                                 |
+| Aceptación estética | ⬜ tuya, **en curso**. El 30-11 pediste y autorizaste dos ajustes de texto en «Privacidad del Diario y de Eco», ya servidos. [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y esos dos ajustes en su asunto |
+| Ayuda en crisis     | ✅ una fuente, sólo lo acreditado · ⬜ falta quién la valide                                                                                                                                                                                                                    |
+| Terapia             | ✅ cerrada y servida; no es una decisión pendiente                                                                                                                                                                                                                              |
+| Sentry              | ✅ preparado, ensayo corregido · ⬜ sin activar: organización y región                                                                                                                                                                                                          |
+| Nivel 4             | ⬜ propuesta: **US$ 15 en total, todo incluido**, no autorizado                                                                                                                                                                                                                 |
+| Piloto B            | ⬜ dos autorizaciones separadas                                                                                                                                                                                                                                                 |
+| Textos públicos     | borradores en Notion, sin publicar; faltan los datos del responsable                                                                                                                                                                                                            |
+| Imágenes            | tres cosas distintas: archivadas y cargadas ✅ · reversión ❌ · recuperación completa ❌                                                                                                                                                                                        |
+| Producción          | **No existe como recurso** y no está preparada                                                                                                                                                                                                                                  |
 
 > **Lo que esta tanda NO hace.** No contrata, no activa avisos ni Sentry, no abre
 > B ni cobros, no invita, no publica contenido editorial y no declara producción.

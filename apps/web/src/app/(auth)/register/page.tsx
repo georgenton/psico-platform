@@ -62,8 +62,7 @@ export default function RegisterPage() {
         style={{ color: "var(--color-warm-600)" }}
       >
         Empieza gratis — no necesitas tarjeta de crédito. Lo que escribas en tu
-        diario <b>solo podrás leerlo tú</b>, ni siquiera nuestro equipo. Eco
-        funciona con inteligencia artificial y se protege de otra forma.{" "}
+        diario <b>solo podrás leerlo tú</b>, ni siquiera nuestro equipo.{" "}
         <PrivacyInfoButton />
       </p>
 

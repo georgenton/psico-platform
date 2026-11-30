@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { bloquesDe, frase, leerBloques } from "./copy-bloques.testing";
+import { RAIZ, bloquesDe, frase, leerBloques } from "./copy-bloques.testing";
 
 /**
  * Lo que sólo es cierto del diario no se le promete a Eco.
@@ -23,6 +25,10 @@ import { bloquesDe, frase, leerBloques } from "./copy-bloques.testing";
  *      se diferencia.
  *   3. Las superficies que cubren las dos cosas a la vez no pueden callarse la
  *      diferencia: borrarla también es prometer de más.
+ *   4. Acceso y registro sólo prometen el diario y dejan lo de Eco al modal
+ *      común, que sí está obligado por la regla 3. Así lo pidió la revisión
+ *      estética del 2026-11-30: menos texto en la pantalla, el detalle en el
+ *      modal. Delegar no es callar: el botón tiene que estar.
  *
  * LO QUE NO VE. Una promesa partida entre dos bloques sin palabra de
  * exclusividad, un candado dibujado, ni un texto que llegue del servidor (para
@@ -111,8 +117,6 @@ describe("lo que sólo es cierto del diario no se le promete a Eco", () => {
 
   it("las superficies que cubren las dos cosas dicen la diferencia", () => {
     for (const fichero of [
-      "apps/web/src/app/(auth)/login/_LoginForm.tsx",
-      "apps/web/src/app/(auth)/register/page.tsx",
       "apps/web/src/components/privacy/PrivacyInfoButton.tsx",
       "apps/web/src/components/dashboard/diario/UnlockGate.tsx",
       "apps/web/src/components/dashboard/security/DiaryLockCard.tsx",
@@ -126,6 +130,33 @@ describe("lo que sólo es cierto del diario no se le promete a Eco", () => {
         bloques!.some((b) => ECO.test(b) && CONTRASTE.test(b)),
         `${fichero} ya no dice en qué se diferencia Eco`,
       ).toBe(true);
+    }
+  });
+
+  it("acceso y registro prometen el diario y dejan lo de Eco al modal común", () => {
+    for (const fichero of [
+      "apps/web/src/app/(auth)/login/_LoginForm.tsx",
+      "apps/web/src/app/(auth)/register/page.tsx",
+    ]) {
+      const bloques = porFichero.get(fichero);
+      expect(bloques, `no se leyó ${fichero}`).toBeDefined();
+      const promesas = bloques!.filter((b) => EXCLUSIVA.test(b));
+      expect(promesas.length, `${fichero} ya no promete nada`).toBeGreaterThan(
+        0,
+      );
+      for (const promesa of promesas) {
+        expect(promesa, `${fichero} promete sin nombrar el diario`).toMatch(
+          /diario/i,
+        );
+        expect(
+          ECO.test(promesa),
+          `${fichero} vuelve a explicar Eco en el texto principal → ${promesa}`,
+        ).toBe(false);
+      }
+      expect(
+        readFileSync(join(RAIZ, fichero), "utf8"),
+        `${fichero} ya no ofrece el modal donde se explica Eco`,
+      ).toMatch(/<PrivacyInfoButton\b/);
     }
   });
 
@@ -194,8 +225,10 @@ describe("el detector reconoce las frases que hubo, con su forma real", () => {
     for (const fuente of [
       `const A = () => <h2>Solo tú puedes leer tu diario</h2>;`,
       `const A = () => <p>Una reflexión es sobre ti — se cifra y solo tú la lees</p>;`,
-      // El mismo párrafo del acceso, ya corregido.
+      // El párrafo del acceso hasta el 2026-11-30: era cierto, y sigue siéndolo.
       `const A = () => <p>Lo que escribes en tu diario <b>solo puedes leerlo tú</b>. Eco funciona con inteligencia artificial y se protege de otra forma.</p>;`,
+      // El de hoy: sólo el diario, y lo de Eco en el modal.
+      `const A = () => <p>Ingresa tus datos para continuar. Lo que escribes en tu diario <b>solo puedes leerlo tú</b>. <PrivacyInfoButton /></p>;`,
       // Un comentario puede citar la frase vieja; lo que cuenta es lo pintado.
       `// Eco: solo tú puedes leerlas\nconst A = () => <p>Conversa con Eco</p>;`,
     ])

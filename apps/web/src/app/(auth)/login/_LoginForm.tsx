@@ -57,8 +57,7 @@ export default function LoginForm() {
         style={{ color: "var(--color-warm-600)" }}
       >
         Ingresa tus datos para continuar. Lo que escribes en tu diario{" "}
-        <b>solo puedes leerlo tú</b>. Eco funciona con inteligencia artificial y
-        se protege de otra forma. <PrivacyInfoButton />
+        <b>solo puedes leerlo tú</b>. <PrivacyInfoButton />
       </p>
 
       {/* `method="post"` para que el envío nativo —el que ocurre si React aún

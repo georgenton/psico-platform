@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ECO_PRIVACY_CRISIS_NOTE, ECO_PRIVACY_NOTE } from "@psico/types";
+import { ECO_PRIVACY_NOTE } from "@psico/types";
 
 /**
  * Inline info button that opens a friendly modal explaining what "solo
@@ -18,6 +18,12 @@ import { ECO_PRIVACY_CRISIS_NOTE, ECO_PRIVACY_NOTE } from "@psico/types";
  * §C): what you write to Eco travels in clear so an AI service can answer, and
  * Eco's replies are stored unencrypted. Every variant now carries the Eco
  * section, because every place this button sits next to talks about both.
+ *
+ * Login and register no longer explain Eco in their own paragraph: since the
+ * owner's aesthetic review of 2026-11-30 that explanation lives only here.
+ * The same review dropped the crisis-message storage note
+ * (`ECO_PRIVACY_CRISIS_NOTE`) from this modal. The constant stays in
+ * `@psico/types` because the mobile `DiarySecurityInfo` still shows it.
  */
 type Variant = "basic" | "diario" | "eco";
 
@@ -159,10 +165,7 @@ function PrivacyModal({
 
         {esEco ? (
           <>
-            <p style={{ ...leadStyle, marginBottom: 8 }}>{ECO_PRIVACY_NOTE}</p>
-            <p style={{ ...leadStyle, fontSize: 13.5 }}>
-              {ECO_PRIVACY_CRISIS_NOTE}
-            </p>
+            <p style={leadStyle}>{ECO_PRIVACY_NOTE}</p>
             <h3 style={sectionTitleStyle}>🔒 Tu diario va aparte</h3>
           </>
         ) : null}
@@ -216,9 +219,6 @@ function PrivacyModal({
           <div style={sectionStyle}>
             <h3 style={sectionTitleStyle}>🌿 Con Eco es distinto</h3>
             <p style={sectionBodyStyle}>{ECO_PRIVACY_NOTE}</p>
-            <p style={{ ...sectionBodyStyle, marginTop: 8 }}>
-              {ECO_PRIVACY_CRISIS_NOTE}
-            </p>
           </div>
         )}
 

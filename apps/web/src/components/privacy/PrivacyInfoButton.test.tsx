@@ -35,7 +35,8 @@ describe("PrivacyInfoButton", () => {
 
   // El modal cerraba con «Lo mismo aplica a tus conversaciones con Eco», que es
   // falso, y se abre también junto a la reja de Eco. Las tres variantes dicen
-  // ahora en qué se diferencia.
+  // ahora en qué se diferencia. Desde la revisión estética del 2026-11-30 la
+  // nota sobre cómo se guarda un mensaje de crisis ya no va en este modal.
   it.each(["basic", "diario", "eco"] as const)(
     "variante %s: dice lo que pasa con un mensaje a Eco, sin equipararlo",
     (variant) => {
@@ -43,7 +44,8 @@ describe("PrivacyInfoButton", () => {
       fireEvent.click(screen.getByRole("button", { name: /Eco/i }));
       const dialog = screen.getByRole("dialog");
       expect(dialog).toHaveTextContent(ECO_PRIVACY_NOTE);
-      expect(dialog).toHaveTextContent(ECO_PRIVACY_CRISIS_NOTE);
+      expect(dialog).not.toHaveTextContent(ECO_PRIVACY_CRISIS_NOTE);
+      expect(dialog).not.toHaveTextContent(/ayuda en crisis/i);
       expect(dialog).not.toHaveTextContent(/lo mismo aplica/i);
       // Y la llave del diario sigue explicada, en las tres.
       expect(dialog).toHaveTextContent(/nunca sale de tu dispositivo/i);

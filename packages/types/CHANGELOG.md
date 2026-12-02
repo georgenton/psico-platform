@@ -10,8 +10,9 @@
   El cliente tiene que comprobarlos antes de enviar: en la ruta SSE de Eco, el rechazo
   del servidor por tamaño no llega como un 400 sino como HTTP 200 con un marco de texto
   que el chat no puede leer. `ecoMessageLength` cuenta como el validador de la API —un
-  emoji cuenta uno y los selectores de variante no cuentan—, así que el cliente nunca
-  corta un mensaje que el servidor aceptaría ni envía uno que rechazaría.
+  emoji cuenta uno, y un selector de variante no cuenta cuando sigue a otro carácter,
+  aunque sí el que sigue a otro selector—, así que el cliente nunca corta un mensaje
+  que el servidor aceptaría ni envía uno que rechazaría.
 
 ## 0.14.0
 

@@ -68,26 +68,51 @@ export function caducaPronto(
   }
 }
 
-/** Pregunta al servidor por el acceso vigente y lo contrasta con la cuenta. */
-export async function pedirAcceso(marca: string | null): Promise<Acceso> {
+/**
+ * Cuánto se espera antes de volver a preguntar tras una redirección. Una
+ * navegación de otra pestaña no pide turno: si renovó el mismo refresco a la
+ * vez, el nuestro llega gastado y el middleware redirige, aunque la sesión
+ * sigue viva con las cookies que la otra acaba de dejar. La API no revoca nada
+ * por reusar un refresco gastado (sólo responde 401), así que una segunda
+ * pregunta encuentra el acceso nuevo.
+ */
+const RESPIRO_MS = 1_500;
+
+/**
+ * Pregunta al servidor por el acceso vigente y lo contrasta con la cuenta.
+ *
+ * La marca esperada viaja en la petición y la ruta sólo entrega el token si la
+ * sesión es de esa cuenta: el de otra no llega a la memoria de esta pestaña.
+ */
+export async function pedirAcceso(
+  marca: string | null,
+  { respiroMs = RESPIRO_MS }: { respiroMs?: number } = {},
+): Promise<Acceso> {
   if (marca === null) return { estado: "no-disponible" };
-  try {
-    const res = await porTurno(() =>
-      fetch(RUTA_ACCESO_ECO, {
+  const preguntar = () =>
+    porTurno(() =>
+      fetch(`${RUTA_ACCESO_ECO}?marca=${encodeURIComponent(marca)}`, {
         cache: "no-store",
         credentials: "same-origin",
         // Sin sesión, el middleware contesta con una redirección.
         redirect: "manual",
       }),
     );
+  try {
+    let res = await preguntar();
+    if (res.type === "opaqueredirect") {
+      await new Promise((r) => setTimeout(r, respiroMs));
+      res = await preguntar();
+    }
     if (res.type === "opaqueredirect") return { estado: "sin-sesion" };
     if (!res.ok) return { estado: "no-disponible" };
     const cuerpo = (await res.json()) as { marca?: unknown; token?: unknown };
     if (cuerpo.marca === null) return { estado: "sin-sesion" };
-    if (typeof cuerpo.marca !== "string" || typeof cuerpo.token !== "string") {
-      return { estado: "no-disponible" };
-    }
+    if (typeof cuerpo.marca !== "string") return { estado: "no-disponible" };
+    // Compared here too, not only on the server: a token is used only when
+    // both sides agree it belongs to this account.
     if (cuerpo.marca !== marca) return { estado: "otra-cuenta" };
+    if (typeof cuerpo.token !== "string") return { estado: "no-disponible" };
     return { estado: "vigente", token: cuerpo.token };
   } catch {
     return { estado: "no-disponible" };
@@ -125,6 +150,19 @@ export async function fetchConAcceso(
   if (segundo.token === primero.token)
     return { acceso: { estado: "sin-sesion" } };
   return { res: await fetch(url, conToken(segundo.token)) };
+}
+
+/** Una lectura o escritura JSON de Eco con el acceso vigente. */
+export async function ecoJson<T>(
+  obtener: ObtenerAcceso,
+  apiBase: string,
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const r = await fetchConAcceso(obtener, `${apiBase}${path}`, init);
+  if ("acceso" in r) throw new Error(`ECO_ACCESS_${r.acceso.estado}`);
+  if (!r.res.ok) throw new Error(`ECO_HTTP_${r.res.status}`);
+  return r.res.json() as Promise<T>;
 }
 
 /**

@@ -31,6 +31,10 @@ const CASES: Array<[string, string]> = [
   ["accented letters", "á"],
   ["an emoji (one surrogate pair)", "😊"],
   ["an emoji with a variation selector", "❤️"],
+  // validator.js discounts a selector only when it follows another character,
+  // so the second one here counts. A client that discounted every selector
+  // sent messages the DTO refused (found in review).
+  ["a doubled variation selector", "❤️️"],
 ];
 
 describe("SendEcoMessageDto · the client's length count is the server's", () => {

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { EcoMessageReportReason } from "@psico/types";
+import type {
+  EcoMessageReportReason,
+  EcoReportMessageRequest,
+} from "@psico/types";
 import { ecoApi } from "@psico/api-client";
 
 /**
@@ -45,9 +48,16 @@ const REASONS: Array<{
 export function ReportMessageModal({
   messageId,
   onClose,
+  enviar = (id, body) => ecoApi.reportMessage(id, body).then(() => undefined),
 }: {
   messageId: string;
   onClose: (sent: boolean) => void;
+  /**
+   * How the report is sent. The Eco chat passes one that uses its own renewed
+   * access: the shared client keeps the layout's token, which lives fifteen
+   * minutes, and a conversation can outlast it.
+   */
+  enviar?: (id: string, body: EcoReportMessageRequest) => Promise<void>;
 }) {
   const [reason, setReason] = useState<EcoMessageReportReason | null>(null);
   const [comment, setComment] = useState("");
@@ -59,7 +69,7 @@ export function ReportMessageModal({
     setSubmitting(true);
     setError(null);
     try {
-      await ecoApi.reportMessage(messageId, {
+      await enviar(messageId, {
         reason,
         comment: comment.trim() || undefined,
       });

@@ -5,6 +5,7 @@ import type { EcoPersona, EcoScope, EcoThreadListResponse } from "@psico/types";
 import { useDiaryKey } from "@/lib/crypto/diary-key-context";
 import { UnlockGate } from "@/components/dashboard/diario/UnlockGate";
 import { ChatArea } from "@/components/dashboard/eco/ChatArea";
+import { ecoJson, useAccesoDeEco } from "@/lib/eco/acceso-del-chat";
 
 /**
  * EcoTab — the "Eco" tab of the reader companion dock.
@@ -18,26 +19,10 @@ import { ChatArea } from "@/components/dashboard/eco/ChatArea";
  * (the same component the full Eco page uses). We only add the two things the
  * page's EcoShell owns — gating on `ecoKey` and resolving a thread — because
  * the web `apiClient` singleton isn't authenticated client-side (cookies live
- * on the server), so thread/caps reads go through an explicit fetch with the
- * token, exactly like EcoShell's `ecoFetch`.
+ * on the server), so thread/caps reads go through `ecoJson` with the renewed
+ * access, exactly like EcoShell. A reader can open this panel long after the
+ * page's own fifteen-minute token died.
  */
-
-async function ecoFetch<T>(
-  apiBase: string,
-  token: string | null,
-  path: string,
-  init?: RequestInit,
-): Promise<T> {
-  const res = await fetch(`${apiBase}${path}`, {
-    ...init,
-    headers: {
-      ...(init?.headers ?? {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  if (!res.ok) throw new Error(`ECO_HTTP_${res.status}`);
-  return res.json() as Promise<T>;
-}
 
 export function EcoTab({
   apiBase,
@@ -55,6 +40,7 @@ export function EcoTab({
   scope?: EcoScope;
 }) {
   const { ecoKey, isLegacyAccount } = useDiaryKey();
+  const obtenerAcceso = useAccesoDeEco(token);
 
   const [caps, setCaps] = useState<EcoPersona | null>(null);
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -68,16 +54,16 @@ export function EcoTab({
   const bootstrap = useCallback(async () => {
     try {
       const [persona, threads] = await Promise.all([
-        ecoFetch<EcoPersona>(apiBase, token, "/eco/caps"),
-        ecoFetch<EcoThreadListResponse>(apiBase, token, "/eco/threads"),
+        ecoJson<EcoPersona>(obtenerAcceso, apiBase, "/eco/caps"),
+        ecoJson<EcoThreadListResponse>(obtenerAcceso, apiBase, "/eco/threads"),
       ]);
       setCaps(persona);
       if (threads.rail.length > 0) {
         setThreadId(threads.rail[0]!.id);
       } else {
-        const created = await ecoFetch<{ id: string }>(
+        const created = await ecoJson<{ id: string }>(
+          obtenerAcceso,
           apiBase,
-          token,
           "/eco/threads",
           { method: "POST", headers: { "Content-Type": "application/json" } },
         );
@@ -86,7 +72,7 @@ export function EcoTab({
     } catch {
       setError("No pudimos abrir Eco aquí. Reintenta.");
     }
-  }, [apiBase, token]);
+  }, [apiBase, obtenerAcceso]);
 
   useEffect(() => {
     if (!ecoKey || bootstrapped.current) return;

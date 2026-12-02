@@ -23,12 +23,14 @@ export const ECO_MAX_CIPHERTEXT_B64 = 4096;
 /**
  * The length the API measures, so the client never sends what the server would
  * refuse. `class-validator`'s `MaxLength` delegates to validator.js `isLength`,
- * which counts a surrogate pair once and does not count variation selectors
- * (U+FE0E, U+FE0F). Plain `String.length` would over-count emoji and stop a
- * message the server accepts.
+ * which counts a surrogate pair once and does not count a variation selector
+ * (U+FE0E, U+FE0F) that follows another character. Its two regexes are copied
+ * as they are: a selector after another selector still counts, and getting that
+ * wrong lets through a message the server then refuses. Plain `String.length`
+ * would over-count emoji and stop a message the server accepts.
  */
 export function ecoMessageLength(text: string): number {
-  const selectors = text.match(/[︎️]/g)?.length ?? 0;
+  const selectors = text.match(/[^️︎][️︎]/g)?.length ?? 0;
   const pairs = text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0;
   return text.length - selectors - pairs;
 }

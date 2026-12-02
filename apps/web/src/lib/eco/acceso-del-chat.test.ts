@@ -82,7 +82,9 @@ describe("pedirAcceso", () => {
     });
     expect(turnos.n).toBe(1);
     const [url, init] = fetchSpy.mock.calls[0]!;
-    expect(url).toBe(RUTA_ACCESO_ECO);
+    // The expected account travels with the question, so the route can keep
+    // another account's token to itself.
+    expect(url).toBe(`${RUTA_ACCESO_ECO}?marca=marca-A`);
     expect(init).toMatchObject({
       cache: "no-store",
       credentials: "same-origin",
@@ -97,9 +99,23 @@ describe("pedirAcceso", () => {
     expect(JSON.stringify(acceso)).not.toContain("de-B");
   });
 
-  it("una redirección del middleware es «sin sesión»", async () => {
+  it("dos redirecciones seguidas son «sin sesión»", async () => {
     fetchSpy.mockResolvedValue(redireccion);
-    expect(await pedirAcceso("marca-A")).toEqual({ estado: "sin-sesion" });
+    expect(await pedirAcceso("marca-A", { respiroMs: 0 })).toEqual({
+      estado: "sin-sesion",
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("una redirección y después el acceso: otra pestaña gastó el refresco a la vez, la sesión sigue", async () => {
+    fetchSpy
+      .mockResolvedValueOnce(redireccion)
+      .mockResolvedValueOnce(respuesta({ marca: "marca-A", token: "nuevo" }));
+    expect(await pedirAcceso("marca-A", { respiroMs: 0 })).toEqual({
+      estado: "vigente",
+      token: "nuevo",
+    });
+    expect(turnos.n).toBe(2);
   });
 
   it("marca null también", async () => {
@@ -111,6 +127,8 @@ describe("pedirAcceso", () => {
     fetchSpy.mockResolvedValueOnce(respuesta("", 503));
     expect(await pedirAcceso("marca-A")).toEqual({ estado: "no-disponible" });
     fetchSpy.mockResolvedValueOnce(respuesta({ marca: "marca-A" }));
+    expect(await pedirAcceso("marca-A")).toEqual({ estado: "no-disponible" });
+    fetchSpy.mockResolvedValueOnce(respuesta({ token: "t" }));
     expect(await pedirAcceso("marca-A")).toEqual({ estado: "no-disponible" });
     fetchSpy.mockRejectedValueOnce(new TypeError("network"));
     expect(await pedirAcceso("marca-A")).toEqual({ estado: "no-disponible" });

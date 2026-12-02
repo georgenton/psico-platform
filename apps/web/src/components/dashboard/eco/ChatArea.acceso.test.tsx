@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EcoPersona, EcoSseEvent } from "@psico/types";
@@ -96,6 +102,8 @@ const crisis: EcoSseEvent = {
 // body can be read once).
 let acceso: () => Response | { type: "opaqueredirect"; ok: false; status: 0 };
 const pedidasDeAcceso: string[] = [];
+/** Lo que contesta la conversación al cargarse. */
+let historial: () => unknown;
 
 function json(cuerpo: unknown, status = 200) {
   return new Response(JSON.stringify(cuerpo), {
@@ -110,13 +118,16 @@ beforeEach(() => {
   envio.intentos = [];
   pedidasDeAcceso.length = 0;
   acceso = () => json({ marca: "marca-A", token: RENOVADO });
+  historial = () => ({ messages: [], hasMore: false });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    if (String(url) === "/dashboard/eco/acceso") {
+    // The chat asks with its account mark: `/dashboard/eco/acceso?marca=…`.
+    if (String(url).startsWith("/dashboard/eco/acceso")) {
       pedidasDeAcceso.push(String(url));
       return acceso() as Response;
     }
-    return json({ messages: [], hasMore: false });
+    if (String(url).endsWith("/eco/threads/t1")) return json(historial());
+    return json({});
   });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -206,13 +217,18 @@ describe("ChatArea · cuando no puede enviarse, lo dice y no lo da por enviado",
     acceso = () => ({ type: "opaqueredirect", ok: false, status: 0 });
     montar(VENCIDO);
     await enviar();
-    const alerta = await screen.findByRole("alert");
+    // Two redirects with a pause between them: one alone can be another tab
+    // renewing at the same moment.
+    const alerta = await screen.findByRole("alert", {}, { timeout: 4000 });
     expect(alerta).toHaveTextContent(
       /tu sesión terminó y tu mensaje no se envió/i,
     );
+    // /login, not /logout: when the chat cannot tell a dead session from a
+    // renewal in another tab, the link must not be able to end a live one.
     expect(
-      screen.getByRole("link", { name: /volver a iniciar sesión/i }),
-    ).toHaveAttribute("href", "/logout");
+      within(alerta).getByRole("link", { name: /volver a iniciar sesión/i }),
+    ).toHaveAttribute("href", "/login");
+    expect(pedidasDeAcceso).toHaveLength(2);
     expect(await enlaceAyuda()).toHaveAttribute("href", "/ayuda?desde=eco");
     expect(await caja()).toHaveValue("hola");
     expect(envio.tokens).toEqual([]);
@@ -300,5 +316,118 @@ describe("ChatArea · cuando no puede enviarse, lo dice y no lo da por enviado",
     );
     expect(await caja()).toHaveValue("hola");
     expect(await enlaceAyuda()).toBeInTheDocument();
+  });
+});
+
+describe("ChatArea · lo que no es un envío también usa el acceso renovado", () => {
+  it("al cargar la conversación sin sesión no habla de un mensaje no enviado, y se puede reintentar", async () => {
+    acceso = () => ({ type: "opaqueredirect", ok: false, status: 0 });
+    montar(VENCIDO);
+    expect(
+      await screen.findByText(
+        /tu sesión terminó\. vuelve a iniciar sesión para ver esta conversación/i,
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/no se envió/i)).not.toBeInTheDocument();
+
+    // The session came back (signed in in another tab): retrying loads it.
+    acceso = () => json({ marca: "marca-A", token: RENOVADO });
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /reintentar/i }));
+    await waitFor(() =>
+      expect(screen.queryByText(/tu sesión terminó/i)).not.toBeInTheDocument(),
+    );
+    const cargas = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.filter(([u]) => String(u).endsWith("/eco/threads/t1"));
+    expect(cargas).toHaveLength(1);
+    expect(
+      ((cargas[0]![1] as RequestInit).headers as Record<string, string>)
+        .Authorization,
+    ).toBe(`Bearer ${RENOVADO}`);
+  });
+
+  it("el reporte de una respuesta sale con el acceso renovado", async () => {
+    historial = () => ({
+      messages: [
+        {
+          id: "a1",
+          kind: "assistant",
+          textCiphertext: null,
+          textNonce: null,
+          assistantText: "Una respuesta.",
+          suggestedBookId: null,
+          createdAt: new Date(ahora).toISOString(),
+        },
+      ],
+      hasMore: false,
+    });
+    montar(VENCIDO);
+    const usuario = userEvent.setup();
+    await usuario.click(
+      await screen.findByRole("button", { name: /reportar esta respuesta/i }),
+    );
+    await usuario.click(
+      screen.getByRole("radio", { name: /el tono no fue apropiado/i }),
+    );
+    await usuario.click(
+      screen.getByRole("button", { name: /enviar reporte/i }),
+    );
+    await waitFor(() => {
+      const reporte = vi
+        .mocked(globalThis.fetch)
+        .mock.calls.find(
+          ([u]) => String(u) === "http://api.test/api/eco/messages/a1/report",
+        );
+      expect(reporte).toBeDefined();
+      const init = reporte![1] as RequestInit;
+      expect(init.method).toBe("POST");
+      expect((init.headers as Record<string, string>).Authorization).toBe(
+        `Bearer ${RENOVADO}`,
+      );
+      expect(JSON.parse(String(init.body))).toEqual({ reason: "OFF_TONE" });
+    });
+    expect(
+      await screen.findByText(/gracias — recibimos tu reporte/i),
+    ).toBeInTheDocument();
+  });
+
+  it("confirmar una resonancia también sale con el acceso renovado", async () => {
+    const oferta = { conceptKey: "eec.c1.x", conceptLabel: "Un tema" };
+    envio.intentos = [
+      {
+        eventos: [
+          {
+            event: "done",
+            data: { messageId: "m1", resonanceOffer: oferta },
+          } as unknown as EcoSseEvent,
+        ],
+      },
+    ];
+    montar(VENCIDO);
+    await enviar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: /añadir/i }));
+    await waitFor(() => {
+      const guardado = vi
+        .mocked(globalThis.fetch)
+        .mock.calls.find(
+          ([u]) => String(u) === "http://api.test/api/resonances",
+        );
+      expect(guardado).toBeDefined();
+      const init = guardado![1] as RequestInit;
+      expect((init.headers as Record<string, string>).Authorization).toBe(
+        `Bearer ${RENOVADO}`,
+      );
+      expect(JSON.parse(String(init.body))).toEqual({
+        ...oferta,
+        source: "eco",
+      });
+    });
+    expect(await screen.findByText(/añadido a tu mapa/i)).toBeInTheDocument();
   });
 });

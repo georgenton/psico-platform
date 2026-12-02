@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 import { getAccessToken, getSessionUser } from "@/lib/api.server";
 import { marcaDeCuenta } from "@/lib/marca-de-cuenta.server";
@@ -19,15 +19,16 @@ import { marcaDeCuenta } from "@/lib/marca-de-cuenta.server";
  * se devuelve es el mismo que la página entrega como prop al chat; no se crea
  * ninguno ni se amplía a quién llega.
  *
- * La marca viaja al lado para que la pantalla compruebe que la sesión sigue
- * siendo de su cuenta antes de usar el token (`lib/eco/acceso-del-chat.ts`). Si
- * otra pestaña entró con otra cuenta, el token que hay en la cookie es de ella.
+ * SÓLO A QUIEN SABE DE QUIÉN ES. La pantalla manda la marca de su cuenta y el
+ * token sólo viaja si la sesión es de esa misma cuenta. Si otra pestaña entró
+ * con otra, se contesta con la marca y sin token: el de la otra cuenta no llega
+ * a la memoria de esta pestaña. La marca no es un secreto ni autoriza nada.
  */
 export const dynamic = "force-dynamic";
 
 const CABECERAS = { "cache-control": "no-store, private", vary: "Cookie" };
 
-export function GET() {
+export function GET(request: NextRequest) {
   const usuario = getSessionUser();
   const token = getAccessToken();
   if (!usuario || !token) {
@@ -36,8 +37,10 @@ export function GET() {
       { headers: CABECERAS },
     );
   }
+  const marca = marcaDeCuenta(usuario.userId);
+  const esperada = request.nextUrl.searchParams.get("marca");
   return NextResponse.json(
-    { marca: marcaDeCuenta(usuario.userId), token },
+    { marca, token: esperada !== null && esperada === marca ? token : null },
     { headers: CABECERAS },
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { EcoSuggestion, EcoSuggestionsResponse } from "@psico/types";
+import { type ObtenerAcceso, ecoJson } from "@/lib/eco/acceso-del-chat";
 
 /**
  * EcoSuggestions — adaptive conversation openers on the standalone Eco screen.
@@ -11,29 +12,24 @@ import type { EcoSuggestion, EcoSuggestionsResponse } from "@psico/types";
  * chapter-anchored opener, the reading scope) — it never sends automatically,
  * so the user always edits before Eco replies.
  *
- * We fetch client-side with the same explicit apiBase + token the rest of the
- * Eco screen uses (cookies live server-side; the api-client singleton isn't
- * configured on web).
+ * We fetch client-side with the same renewed access the rest of the Eco screen
+ * uses (cookies live server-side; the api-client singleton isn't configured on
+ * web, and the page's own token lives only fifteen minutes).
  */
 export function EcoSuggestions({
   apiBase,
-  token,
+  obtenerAcceso,
   onPick,
 }: {
   apiBase: string;
-  token: string | null;
+  obtenerAcceso: ObtenerAcceso;
   onPick: (suggestion: EcoSuggestion) => void;
 }) {
   const [suggestions, setSuggestions] = useState<EcoSuggestion[]>([]);
 
   useEffect(() => {
     let active = true;
-    fetch(`${apiBase}/eco/suggestions`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-      .then((res) =>
-        res.ok ? (res.json() as Promise<EcoSuggestionsResponse>) : null,
-      )
+    ecoJson<EcoSuggestionsResponse>(obtenerAcceso, apiBase, "/eco/suggestions")
       .then((data) => {
         if (active && data) setSuggestions(data.suggestions);
       })
@@ -43,7 +39,7 @@ export function EcoSuggestions({
     return () => {
       active = false;
     };
-  }, [apiBase, token]);
+  }, [apiBase, obtenerAcceso]);
 
   if (suggestions.length === 0) return null;
 

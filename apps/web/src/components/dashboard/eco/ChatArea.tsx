@@ -16,7 +16,7 @@ import {
   ecoErrorCopy,
   ecoMessageLength,
 } from "@psico/types";
-import { ApiError, ecoApi, resonancesApi } from "@psico/api-client";
+import { ApiError, ecoApi } from "@psico/api-client";
 import { decryptString, encryptString } from "@psico/crypto";
 import { hrefAyuda } from "@/lib/ayuda";
 import {
@@ -60,6 +60,33 @@ function falloDeAcceso(acceso: AccesoFallido): FalloDeEnvio {
       return {
         texto:
           "No pudimos renovar tu sesión y tu mensaje no se envió. Inténtalo de nuevo en unos segundos.",
+        reingresar: false,
+      };
+  }
+}
+
+/**
+ * Lo mismo al CARGAR la conversación, donde nadie ha enviado nada: decir «tu
+ * mensaje no se envió» ahí sería falso.
+ */
+function falloAlLeer(acceso: AccesoFallido): FalloDeEnvio {
+  switch (acceso.estado) {
+    case "sin-sesion":
+      return {
+        texto:
+          "Tu sesión terminó. Vuelve a iniciar sesión para ver esta conversación.",
+        reingresar: true,
+      };
+    case "otra-cuenta":
+      return {
+        texto:
+          "Este navegador tiene ahora abierta otra cuenta. Recarga la página para continuar.",
+        reingresar: false,
+      };
+    case "no-disponible":
+      return {
+        texto:
+          "No pudimos cargar esta conversación ahora. Inténtalo de nuevo en unos segundos.",
         reingresar: false,
       };
   }
@@ -142,7 +169,9 @@ export function ChatArea({
 }) {
   const [messages, setMessages] = useState<EcoMessage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<FalloDeEnvio | null>(null);
+  // Bumped by "Reintentar" to load the conversation again.
+  const [recarga, setRecarga] = useState(0);
   const [text, setText] = useState("");
   // Streaming state machine:
   //   "idle"      — nothing in flight
@@ -218,7 +247,7 @@ export function ChatArea({
         );
         if (!active) return;
         if ("acceso" in r) {
-          setHistoryError(falloDeAcceso(r.acceso).texto);
+          setHistoryError(falloAlLeer(r.acceso));
           return;
         }
         if (!r.res.ok) throw new Error(`HTTP ${r.res.status}`);
@@ -227,7 +256,11 @@ export function ChatArea({
         setMessages(data.messages);
         setHasMore(data.hasMore);
       } catch {
-        if (active) setHistoryError("No pudimos cargar este hilo.");
+        if (active)
+          setHistoryError({
+            texto: "No pudimos cargar este hilo.",
+            reingresar: false,
+          });
       } finally {
         if (active) setLoading(false);
       }
@@ -235,7 +268,7 @@ export function ChatArea({
     return () => {
       active = false;
     };
-  }, [threadId, apiBase, obtenerAcceso]);
+  }, [threadId, apiBase, obtenerAcceso, recarga]);
 
   // Scroll to bottom on new messages + every typewriter tick. We skip this
   // when `loadingMore` is true — that's the only path that prepends to the
@@ -554,12 +587,19 @@ export function ChatArea({
     if (!offer) return;
     setOfferState("saving");
     try {
-      await resonancesApi.confirm({ ...offer, source: "eco" });
+      // With the chat's own access, not the layout's: an offer arrives after a
+      // reply, and the page may have been open far longer than fifteen minutes.
+      const r = await fetchConAcceso(obtenerAcceso, `${apiBase}/resonances`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...offer, source: "eco" }),
+      });
+      if ("acceso" in r || !r.res.ok) throw new Error("RESONANCE_NOT_SAVED");
       setOfferState("done");
     } catch {
       setOfferState("error");
     }
-  }, [offer]);
+  }, [offer, obtenerAcceso, apiBase]);
 
   // ─── Render ──────────────────────────────────────────────────────────────
 
@@ -640,12 +680,28 @@ export function ChatArea({
               Cargando…
             </p>
           ) : historyError ? (
-            <p
-              className="text-center text-[12px]"
-              style={{ color: "var(--color-error-text, #B91C1C)" }}
-            >
-              {historyError}
-            </p>
+            <div className="space-y-2 text-center text-[12px]">
+              <p style={{ color: "var(--color-error-text, #B91C1C)" }}>
+                {historyError.texto}
+                {historyError.reingresar ? (
+                  <>
+                    {" "}
+                    <EnlaceVolverAEntrar />
+                  </>
+                ) : null}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRecarga((n) => n + 1)}
+                className="rounded-full border-[1.5px] bg-white px-3 py-1 text-[11.5px] font-semibold"
+                style={{
+                  borderColor: "var(--color-warm-200)",
+                  color: "var(--color-warm-600)",
+                }}
+              >
+                Reintentar
+              </button>
+            </div>
           ) : messages.length === 0 && !busy ? (
             <Welcome caps={caps} />
           ) : (
@@ -783,6 +839,19 @@ export function ChatArea({
       {reportingId ? (
         <ReportMessageModal
           messageId={reportingId}
+          enviar={async (id, body) => {
+            // The chat's own access, like every other call from this screen.
+            const r = await fetchConAcceso(
+              obtenerAcceso,
+              `${apiBase}/eco/messages/${encodeURIComponent(id)}/report`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+              },
+            );
+            if ("acceso" in r || !r.res.ok) throw new Error("REPORT_NOT_SENT");
+          }}
           onClose={(sent) => {
             setReportingId(null);
             if (sent) {
@@ -1058,6 +1127,25 @@ function MessageBubble({
   );
 }
 
+/**
+ * The way back in when the session really ended. `/login` and not `/logout`:
+ * "session ended" is decided from a redirect, and a redirect can also come from
+ * a refresh another tab spent a moment earlier, with the session still alive.
+ * `/logout` would end that live session. From `/login` the middleware sends a
+ * live session back to the panel, and a dead one through `/logout` to the form.
+ */
+function EnlaceVolverAEntrar() {
+  return (
+    <a
+      href="/login"
+      className="font-semibold underline underline-offset-2"
+      style={{ color: "var(--fg-link-strong)" }}
+    >
+      Volver a iniciar sesión
+    </a>
+  );
+}
+
 function Composer({
   text,
   onChange,
@@ -1083,17 +1171,7 @@ function Composer({
             {error.reingresar ? (
               <>
                 {" "}
-                {/* `/logout` and not `/login`: it is the app's own "your session
-                    ended" exit, the one `serverFetch` uses. It clears the stale
-                    cookies and lands on the login form; going to `/login` with
-                    them still set bounces through the panel first. */}
-                <a
-                  href="/logout"
-                  className="font-semibold underline underline-offset-2"
-                  style={{ color: "var(--fg-link-strong)" }}
-                >
-                  Volver a iniciar sesión
-                </a>
+                <EnlaceVolverAEntrar />
               </>
             ) : null}
           </p>

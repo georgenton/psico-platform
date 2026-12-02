@@ -21,6 +21,10 @@ const SUGGESTIONS: EcoSuggestion[] = [
   },
 ];
 
+/** The chat's access, already renewed: this strip only reads with it. */
+const acceso = (token: string) => async () =>
+  ({ estado: "vigente", token }) as const;
+
 function mockFetchOnce(suggestions: EcoSuggestion[]) {
   return vi.spyOn(globalThis, "fetch").mockResolvedValue({
     ok: true,
@@ -32,9 +36,15 @@ describe("EcoSuggestions (web)", () => {
   beforeEach(() => vi.restoreAllMocks());
   afterEach(() => vi.restoreAllMocks());
 
-  it("fetches with the bearer token and renders a chip per suggestion", async () => {
+  it("fetches with the renewed access and renders a chip per suggestion", async () => {
     const spy = mockFetchOnce(SUGGESTIONS);
-    render(<EcoSuggestions apiBase="/api" token="tok-1" onPick={vi.fn()} />);
+    render(
+      <EcoSuggestions
+        apiBase="/api"
+        obtenerAcceso={acceso("tok-1")}
+        onPick={vi.fn()}
+      />,
+    );
     await waitFor(() =>
       expect(screen.getByText("Sigue tu lectura")).toBeInTheDocument(),
     );
@@ -49,7 +59,13 @@ describe("EcoSuggestions (web)", () => {
     mockFetchOnce(SUGGESTIONS);
     const onPick = vi.fn();
     const user = userEvent.setup();
-    render(<EcoSuggestions apiBase="/api" token="t" onPick={onPick} />);
+    render(
+      <EcoSuggestions
+        apiBase="/api"
+        obtenerAcceso={acceso("t")}
+        onPick={onPick}
+      />,
+    );
     await waitFor(() =>
       expect(screen.getByText("Sigue tu lectura")).toBeInTheDocument(),
     );
@@ -60,7 +76,11 @@ describe("EcoSuggestions (web)", () => {
   it("renders nothing when the endpoint returns no suggestions", async () => {
     mockFetchOnce([]);
     const { container } = render(
-      <EcoSuggestions apiBase="/api" token="t" onPick={vi.fn()} />,
+      <EcoSuggestions
+        apiBase="/api"
+        obtenerAcceso={acceso("t")}
+        onPick={vi.fn()}
+      />,
     );
     // Give the effect a tick; the strip stays empty.
     await waitFor(() => expect(container).toBeEmptyDOMElement());
@@ -69,7 +89,11 @@ describe("EcoSuggestions (web)", () => {
   it("hides silently on a fetch failure", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network"));
     const { container } = render(
-      <EcoSuggestions apiBase="/api" token="t" onPick={vi.fn()} />,
+      <EcoSuggestions
+        apiBase="/api"
+        obtenerAcceso={acceso("t")}
+        onPick={vi.fn()}
+      />,
     );
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });

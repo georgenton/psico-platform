@@ -10,37 +10,13 @@ import type {
 } from "@psico/types";
 import { useDiaryKey } from "@/lib/crypto/diary-key-context";
 import { UnlockGate } from "@/components/dashboard/diario/UnlockGate";
-import {
-  type ObtenerAcceso,
-  fetchConAcceso,
-  useAccesoDeEco,
-} from "@/lib/eco/acceso-del-chat";
+// Non-stream Eco calls go through `ecoJson`, with the renewed access: the token
+// the page rendered with lives fifteen minutes, and the rail outlives it.
+import { ecoJson, useAccesoDeEco } from "@/lib/eco/acceso-del-chat";
 import { consumeEcoReaderHandoff } from "@/lib/eco/reader-handoff";
 import { ChatArea } from "./ChatArea";
 import { EcoSuggestions } from "./EcoSuggestions";
 import { ThreadRail } from "./ThreadRail";
-
-/**
- * Direct-fetch helper for the non-stream Eco calls. We don't use the
- * `@psico/api-client` singleton on web because it isn't configured
- * client-side (cookies live in the server). The streaming call inside
- * ChatArea uses `ecoApi.sendMessage` which accepts an explicit baseUrl +
- * token.
- *
- * The token comes from `useAccesoDeEco`, which renews it: the one the page
- * rendered with lives fifteen minutes, and the rail outlives it.
- */
-async function ecoFetch<T>(
-  apiBase: string,
-  obtenerAcceso: ObtenerAcceso,
-  path: string,
-  init?: RequestInit,
-): Promise<T> {
-  const r = await fetchConAcceso(obtenerAcceso, `${apiBase}${path}`, init);
-  if ("acceso" in r) throw new Error(`ECO_ACCESS_${r.acceso.estado}`);
-  if (!r.res.ok) throw new Error(`ECO_HTTP_${r.res.status}`);
-  return r.res.json() as Promise<T>;
-}
 
 /**
  * EcoShell — Sprint front-eco (web).
@@ -105,9 +81,9 @@ export function EcoShell({
   // delta; just one refresh per completed message.
   const refreshRail = useCallback(async () => {
     try {
-      const next = await ecoFetch<EcoThreadListResponse>(
-        apiBase,
+      const next = await ecoJson<EcoThreadListResponse>(
         obtenerAcceso,
+        apiBase,
         "/eco/threads",
       );
       setRail(next.rail);
@@ -119,9 +95,9 @@ export function EcoShell({
   // Creates a new thread, makes it active, refreshes rail.
   const createThread = useCallback(async () => {
     try {
-      const created = await ecoFetch<EcoThreadCreatedResponse>(
-        apiBase,
+      const created = await ecoJson<EcoThreadCreatedResponse>(
         obtenerAcceso,
+        apiBase,
         "/eco/threads",
         { method: "POST", headers: { "Content-Type": "application/json" } },
       );
@@ -187,7 +163,7 @@ export function EcoShell({
               <div className="eco-sugerencias">
                 <EcoSuggestions
                   apiBase={apiBase}
-                  token={token}
+                  obtenerAcceso={obtenerAcceso}
                   onPick={(s) => {
                     setComposerSeed(s.prompt);
                     setScope(s.scope ?? undefined);

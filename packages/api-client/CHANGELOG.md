@@ -1,5 +1,12 @@
 # @psico/api-client
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [6d4b338]
+  - @psico/types@0.15.0
+
 ## 0.5.0
 
 ### Minor Changes

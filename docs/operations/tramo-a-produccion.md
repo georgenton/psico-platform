@@ -4,6 +4,11 @@
 > decisión tuya; sustituye a la del 24-11. Las puertas completas viven en
 > [runbook §4](../deploy/coolify-runbook.md), y qué cambia respecto a la lista
 > anterior está en §8.
+>
+> **Actualizado el 2026-11-30.** La revisión estética está **en curso**. Jorge
+> pidió y autorizó dos ajustes de texto en «Privacidad del Diario y de Eco», y
+> están servidos en Web `5bd79785` (#902). La aceptación del conjunto sigue
+> pendiente (§2.1). Las siete decisiones no cambian.
 
 ## 0 · Los cinco cajones
 
@@ -26,7 +31,7 @@ exponer el producto; las dos últimas, el piloto.
 
 | #   | Decisión                                         | Recomendación                                                             | Lo que se ejecuta después                                                 | Condiciona         |
 | --- | ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------ |
-| 1   | **Aceptación estética** del resultado            | mirar la página y, si te convence, «acepto el conjunto»                   | se cierra la puerta 1                                                     | producción         |
+| 1   | **Aceptación estética** del resultado, en curso  | mirar la página y, si te convence, «acepto el conjunto»                   | se cierra la puerta 1                                                     | producción         |
 | 2   | **Ensayo de recuperación (nivel 4)**             | autorizar **hasta US$ 15 en total**, con todo incluido (§2.2)             | una instancia de 24 h, su evidencia y el cierre de los recursos           | producción         |
 | 3   | **Sentry**: dueño y región                       | organización de Syntavera; la región la eliges tú y después no se cambia  | dos proyectos, los DSN y cinco eventos controlados                        | producción         |
 | 4   | **Aviso de respaldo**: destino y alcance         | `soporte@syntavera.dev`, seis avisos, sabiendo que es de todo el servidor | canal en Coolify y prueba de recepción                                    | producción         |
@@ -50,8 +55,22 @@ nada.
 
 **→ [Las pantallas, para mirarlas y responder](https://claude.ai/artifact/56P67k18svei385pZ2Whn3)**
 — página privada. Conserva el conjunto del 24-11, capturado sobre Web `46878ca5`, y
-enseña **aparte** lo que cambió después, capturado sobre lo que staging sirve hoy:
-Web y API en `eabe123a`, worker en `31c843f4`. Abajo está «acepto el conjunto».
+enseña **aparte** lo que cambió después, capturado el 25-11 sobre Web y API
+`eabe123a`, worker `31c843f4`. Abajo está «acepto el conjunto».
+
+**Revisión en curso — 30-11.** Jorge revisó el asunto 1, «Privacidad del Diario
+y de Eco», y pidió dos ajustes de texto. Es una respuesta válida aunque no la dejó
+como comentario en la página. **No es la aceptación del conjunto.**
+
+| Ajuste                                                                                                        | Solicitado | Implementado     | Servido y comprobado                 |
+| ------------------------------------------------------------------------------------------------------------- | ---------- | ---------------- | ------------------------------------ |
+| Acceso y registro sin «Eco funciona con inteligencia artificial y se protege de otra forma»; Eco, en el modal | 30-11      | #902, `5bd79785` | Web `5bd79785`, 75 de 75 en pantalla |
+| El modal sin «Si aparece un mensaje de ayuda en crisis…», en sus tres variantes                               | 30-11      | #902, `5bd79785` | Web `5bd79785`, 75 de 75 en pantalla |
+
+La constante de esa nota sigue en `@psico/types` porque el móvil (`DiarySecurityInfo`)
+la muestra todavía; cambiar el móvil sería otro ajuste. La página enseña el antes
+y el ahora de las dos pantallas y de las tres variantes del modal en ese mismo
+asunto.
 
 Los trece ajustes recomendados y la revisión de Mi plan, uno por uno:
 

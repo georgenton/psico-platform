@@ -10,11 +10,97 @@ import type {
   EcoSseEvent,
   EcoThreadResponse,
 } from "@psico/types";
-import { ecoErrorCopy } from "@psico/types";
-import { ApiError, ecoApi, resonancesApi } from "@psico/api-client";
+import {
+  ECO_MAX_CIPHERTEXT_B64,
+  ECO_MAX_MESSAGE_CHARS,
+  ecoErrorCopy,
+  ecoMessageLength,
+} from "@psico/types";
+import { ApiError, ecoApi } from "@psico/api-client";
 import { decryptString, encryptString } from "@psico/crypto";
+import { hrefAyuda } from "@/lib/ayuda";
+import {
+  type AccesoFallido,
+  fetchConAcceso,
+  useAccesoDeEco,
+} from "@/lib/eco/acceso-del-chat";
 import { CrisisModal } from "./CrisisModal";
 import { ReportMessageModal } from "./ReportMessageModal";
+
+/**
+ * Lo que se dice cuando un envío no se hizo. `reingresar` añade el enlace para
+ * volver a iniciar sesión, y sólo va cuando la sesión terminó de verdad.
+ */
+interface FalloDeEnvio {
+  texto: string;
+  reingresar: boolean;
+}
+
+const SESION_TERMINADA: FalloDeEnvio = {
+  texto:
+    "Tu sesión terminó y tu mensaje no se envió: sigue en la caja. Vuelve a iniciar sesión para continuar.",
+  reingresar: true,
+};
+
+/**
+ * Por qué no se pudo hablar con la API con un acceso de esta cuenta. Ninguna de
+ * estas frases dice que el mensaje se envió, porque no se envió.
+ */
+function falloDeAcceso(acceso: AccesoFallido): FalloDeEnvio {
+  switch (acceso.estado) {
+    case "sin-sesion":
+      return SESION_TERMINADA;
+    case "otra-cuenta":
+      return {
+        texto:
+          "Este navegador tiene ahora abierta otra cuenta, así que tu mensaje no se envió. Recarga la página para continuar.",
+        reingresar: false,
+      };
+    case "no-disponible":
+      return {
+        texto:
+          "No pudimos renovar tu sesión y tu mensaje no se envió. Inténtalo de nuevo en unos segundos.",
+        reingresar: false,
+      };
+  }
+}
+
+/**
+ * Lo mismo al CARGAR la conversación, donde nadie ha enviado nada: decir «tu
+ * mensaje no se envió» ahí sería falso.
+ */
+function falloAlLeer(acceso: AccesoFallido): FalloDeEnvio {
+  switch (acceso.estado) {
+    case "sin-sesion":
+      return {
+        texto:
+          "Tu sesión terminó. Vuelve a iniciar sesión para ver esta conversación.",
+        reingresar: true,
+      };
+    case "otra-cuenta":
+      return {
+        texto:
+          "Este navegador tiene ahora abierta otra cuenta. Recarga la página para continuar.",
+        reingresar: false,
+      };
+    case "no-disponible":
+      return {
+        texto:
+          "No pudimos cargar esta conversación ahora. Inténtalo de nuevo en unos segundos.",
+        reingresar: false,
+      };
+  }
+}
+
+function demasiadoLargo(largo: number | null): FalloDeEnvio {
+  return {
+    texto:
+      largo === null
+        ? "Tu mensaje es demasiado largo para enviarlo. Acórtalo un poco."
+        : `Tu mensaje tiene ${largo} caracteres y el máximo es ${ECO_MAX_MESSAGE_CHARS}. Acórtalo para enviarlo.`,
+    reingresar: false,
+  };
+}
 
 /**
  * ChatArea — Sprint front-eco (web).
@@ -83,7 +169,9 @@ export function ChatArea({
 }) {
   const [messages, setMessages] = useState<EcoMessage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<FalloDeEnvio | null>(null);
+  // Bumped by "Reintentar" to load the conversation again.
+  const [recarga, setRecarga] = useState(0);
   const [text, setText] = useState("");
   // Streaming state machine:
   //   "idle"      — nothing in flight
@@ -94,7 +182,10 @@ export function ChatArea({
   );
   // Full assistant text accumulated so far (the reveal target).
   const [streamTarget, setStreamTarget] = useState("");
-  const [sendError, setSendError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<FalloDeEnvio | null>(null);
+  // The token the page rendered with lives fifteen minutes; this hands out one
+  // that is alive and belongs to this account, renewing it when needed.
+  const obtenerAcceso = useAccesoDeEco(token);
   const [crisisData, setCrisisData] = useState<{
     text: string;
     hotline: string;
@@ -148,28 +239,36 @@ export function ChatArea({
     setPhase("idle");
     finalizeRef.current = null;
     setSendError(null);
-    fetch(`${apiBase}/eco/threads/${threadId}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<EcoThreadResponse>;
-      })
-      .then((res) => {
+    void (async () => {
+      try {
+        const r = await fetchConAcceso(
+          obtenerAcceso,
+          `${apiBase}/eco/threads/${threadId}`,
+        );
         if (!active) return;
-        setMessages(res.messages);
-        setHasMore(res.hasMore);
-      })
-      .catch(() => {
-        if (active) setHistoryError("No pudimos cargar este hilo.");
-      })
-      .finally(() => {
+        if ("acceso" in r) {
+          setHistoryError(falloAlLeer(r.acceso));
+          return;
+        }
+        if (!r.res.ok) throw new Error(`HTTP ${r.res.status}`);
+        const data = (await r.res.json()) as EcoThreadResponse;
+        if (!active) return;
+        setMessages(data.messages);
+        setHasMore(data.hasMore);
+      } catch {
+        if (active)
+          setHistoryError({
+            texto: "No pudimos cargar este hilo.",
+            reingresar: false,
+          });
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [threadId, apiBase, token]);
+  }, [threadId, apiBase, obtenerAcceso, recarga]);
 
   // Scroll to bottom on new messages + every typewriter tick. We skip this
   // when `loadingMore` is true — that's the only path that prepends to the
@@ -225,12 +324,13 @@ export function ChatArea({
     const prevTop = el?.scrollTop ?? 0;
 
     try {
-      const res = await fetch(
+      const r = await fetchConAcceso(
+        obtenerAcceso,
         `${apiBase}/eco/threads/${threadId}?cursor=${encodeURIComponent(oldestId)}`,
-        { headers: token ? { Authorization: `Bearer ${token}` } : undefined },
       );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as EcoThreadResponse;
+      if ("acceso" in r) throw new Error(r.acceso.estado);
+      if (!r.res.ok) throw new Error(`HTTP ${r.res.status}`);
+      const data = (await r.res.json()) as EcoThreadResponse;
       setMessages((prev) => [...data.messages, ...prev]);
       setHasMore(data.hasMore);
 
@@ -247,14 +347,30 @@ export function ChatArea({
     } finally {
       setLoadingMore(false);
     }
-  }, [hasMore, loadingMore, messages, apiBase, threadId, token]);
+  }, [hasMore, loadingMore, messages, apiBase, threadId, obtenerAcceso]);
 
   // ─── Send ────────────────────────────────────────────────────────────────
 
   const send = useCallback(async () => {
     if (!text.trim() || busy) return;
     const plain = text.trim();
+
+    // The size limit is checked HERE, before anything leaves. Over the limit
+    // the API's ValidationPipe rejects the request, and on this SSE route that
+    // rejection arrives as HTTP 200 with a plain-text `event: error` frame the
+    // parser cannot read — measured against staging. The attempt then ended
+    // with no event at all, the message looked sent, and nothing had been
+    // analysed. The draft stays in the box.
+    const largo = ecoMessageLength(plain);
+    if (largo > ECO_MAX_MESSAGE_CHARS) {
+      setSendError(demasiadoLargo(largo));
+      return;
+    }
     const envelope = encryptString(plain, ecoKey);
+    if (envelope.ciphertext.length > ECO_MAX_CIPHERTEXT_B64) {
+      setSendError(demasiadoLargo(null));
+      return;
+    }
 
     finalizeRef.current = null;
     setPhase("receiving");
@@ -315,8 +431,8 @@ export function ChatArea({
      * ocupada. Lo usan los dos caminos de fallo —el `catch` y el evento del
      * flujo— para que no puedan discrepar.
      */
-    const rebobinar = (mensaje: string) => {
-      setSendError(mensaje);
+    const rebobinar = (motivo: FalloDeEnvio) => {
+      setSendError(motivo);
       setMessages((m) => m.filter((msg) => msg.id !== optimisticId));
       setText(plain);
       finalizeRef.current = null;
@@ -324,8 +440,10 @@ export function ChatArea({
       setPhase("idle");
     };
 
-    try {
-      await ecoApi.sendMessage(
+    // One attempt with a given token. A 401 is thrown before any event is
+    // read, so a second attempt never repeats something that was processed.
+    const intentar = (accessToken: string) =>
+      ecoApi.sendMessage(
         {
           threadId,
           textPlaintext: plain,
@@ -335,7 +453,7 @@ export function ChatArea({
         },
         {
           baseUrl: apiBase.replace(/\/api$/, ""), // ecoApi adds /api itself
-          accessToken: token,
+          accessToken,
           onEvent: (ev: EcoSseEvent) => {
             switch (ev.event) {
               case "delta":
@@ -369,14 +487,44 @@ export function ChatArea({
           },
         },
       );
+
+    try {
+      // Nothing is sent without an access of THIS account that is alive. The
+      // page's token lives fifteen minutes and the person may have been here
+      // longer; past that, the request was refused before Eco could read it.
+      const acceso = await obtenerAcceso();
+      if (acceso.estado !== "vigente") {
+        rebobinar(falloDeAcceso(acceso));
+        return;
+      }
+      try {
+        await intentar(acceso.token);
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.statusCode !== 401) throw err;
+        // Refused although it looked alive: ask once for a fresh one. The same
+        // token back means the session was revoked, not that it expired.
+        const otro = await obtenerAcceso({ forzar: true });
+        if (otro.estado !== "vigente") {
+          rebobinar(falloDeAcceso(otro));
+          return;
+        }
+        if (otro.token === acceso.token) {
+          rebobinar(SESION_TERMINADA);
+          return;
+        }
+        await intentar(otro.token);
+      }
     } catch (err) {
       // El diagnóstico se queda en la consola, que es donde sirve; a la pantalla
       // sólo va una frase escrita para leerse. Antes iba `err.message`, y como
       // el cliente metía ahí el cuerpo de la respuesta, la burbuja llegó a
       // enseñar el sobre JSON del API con su código dentro (#741).
       console.error("Eco sendMessage failed", err);
+      const status = err instanceof ApiError ? err.statusCode : null;
       rebobinar(
-        ecoErrorCopy(err instanceof ApiError ? err.statusCode : null).message,
+        status === 401
+          ? SESION_TERMINADA
+          : { texto: ecoErrorCopy(status).message, reingresar: false },
       );
       return;
     }
@@ -396,7 +544,17 @@ export function ChatArea({
     // completa y la guardaría con un id que nadie emitió. El intento termina
     // aquí, con el borrador de vuelta.
     if (fallo) {
-      rebobinar(fallo);
+      rebobinar({ texto: fallo, reingresar: false });
+      return;
+    }
+
+    // The stream closed without a single frame this chat understands: no
+    // reply, no notice, no error, no `done`. The server never confirmed the
+    // message, so it is not shown as sent. Measured: an API validation failure
+    // on this SSE route arrives exactly like this, as HTTP 200 with one
+    // plain-text frame the parser drops.
+    if (!buffered && doneMessageId === null) {
+      rebobinar({ texto: ecoErrorCopy(null).message, reingresar: false });
       return;
     }
 
@@ -409,23 +567,39 @@ export function ChatArea({
       };
       setPhase("revealing");
     } else {
-      // No text and no crisis (shouldn't happen) — just go idle.
+      // A `done` with no text and no crisis (shouldn't happen) — just go idle.
       setStreamTarget("");
       setPhase("idle");
       onMessageSent();
     }
-  }, [text, busy, ecoKey, threadId, apiBase, token, onMessageSent, scope]);
+  }, [
+    text,
+    busy,
+    ecoKey,
+    threadId,
+    apiBase,
+    obtenerAcceso,
+    onMessageSent,
+    scope,
+  ]);
 
   const confirmOffer = useCallback(async () => {
     if (!offer) return;
     setOfferState("saving");
     try {
-      await resonancesApi.confirm({ ...offer, source: "eco" });
+      // With the chat's own access, not the layout's: an offer arrives after a
+      // reply, and the page may have been open far longer than fifteen minutes.
+      const r = await fetchConAcceso(obtenerAcceso, `${apiBase}/resonances`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...offer, source: "eco" }),
+      });
+      if ("acceso" in r || !r.res.ok) throw new Error("RESONANCE_NOT_SAVED");
       setOfferState("done");
     } catch {
       setOfferState("error");
     }
-  }, [offer]);
+  }, [offer, obtenerAcceso, apiBase]);
 
   // ─── Render ──────────────────────────────────────────────────────────────
 
@@ -506,12 +680,28 @@ export function ChatArea({
               Cargando…
             </p>
           ) : historyError ? (
-            <p
-              className="text-center text-[12px]"
-              style={{ color: "var(--color-error-text, #B91C1C)" }}
-            >
-              {historyError}
-            </p>
+            <div className="space-y-2 text-center text-[12px]">
+              <p style={{ color: "var(--color-error-text, #B91C1C)" }}>
+                {historyError.texto}
+                {historyError.reingresar ? (
+                  <>
+                    {" "}
+                    <EnlaceVolverAEntrar />
+                  </>
+                ) : null}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRecarga((n) => n + 1)}
+                className="rounded-full border-[1.5px] bg-white px-3 py-1 text-[11.5px] font-semibold"
+                style={{
+                  borderColor: "var(--color-warm-200)",
+                  color: "var(--color-warm-600)",
+                }}
+              >
+                Reintentar
+              </button>
+            </div>
           ) : messages.length === 0 && !busy ? (
             <Welcome caps={caps} />
           ) : (
@@ -649,6 +839,19 @@ export function ChatArea({
       {reportingId ? (
         <ReportMessageModal
           messageId={reportingId}
+          enviar={async (id, body) => {
+            // The chat's own access, like every other call from this screen.
+            const r = await fetchConAcceso(
+              obtenerAcceso,
+              `${apiBase}/eco/messages/${encodeURIComponent(id)}/report`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body),
+              },
+            );
+            if ("acceso" in r || !r.res.ok) throw new Error("REPORT_NOT_SENT");
+          }}
           onClose={(sent) => {
             setReportingId(null);
             if (sent) {
@@ -924,6 +1127,25 @@ function MessageBubble({
   );
 }
 
+/**
+ * The way back in when the session really ended. `/login` and not `/logout`:
+ * "session ended" is decided from a redirect, and a redirect can also come from
+ * a refresh another tab spent a moment earlier, with the session still alive.
+ * `/logout` would end that live session. From `/login` the middleware sends a
+ * live session back to the panel, and a dead one through `/logout` to the form.
+ */
+function EnlaceVolverAEntrar() {
+  return (
+    <a
+      href="/login"
+      className="font-semibold underline underline-offset-2"
+      style={{ color: "var(--fg-link-strong)" }}
+    >
+      Volver a iniciar sesión
+    </a>
+  );
+}
+
 function Composer({
   text,
   onChange,
@@ -935,7 +1157,7 @@ function Composer({
   onChange: (v: string) => void;
   onSend: () => void;
   streaming: boolean;
-  error: string | null;
+  error: FalloDeEnvio | null;
 }) {
   return (
     <footer
@@ -943,13 +1165,36 @@ function Composer({
       style={{ borderColor: "var(--color-warm-100)" }}
     >
       {error ? (
-        <p
-          className="mb-2 text-[12px]"
-          role="alert"
-          style={{ color: "var(--color-error-text, #B91C1C)" }}
-        >
-          {error}
-        </p>
+        <div className="mb-2 space-y-1 text-[12px]">
+          <p role="alert" style={{ color: "var(--color-error-text, #B91C1C)" }}>
+            {error.texto}
+            {error.reingresar ? (
+              <>
+                {" "}
+                <EnlaceVolverAEntrar />
+              </>
+            ) : null}
+          </p>
+          {/* Whenever a message could not go through, the public help stays one
+              click away. It says nothing about what the message contained:
+              when the request never reached the API, nothing was analysed, and
+              the screen must not imply otherwise. Another tab, so the draft and
+              the conversation stay where they are. */}
+          <p style={{ color: "var(--color-warm-600)" }}>
+            Si necesitas hablar con alguien ahora, las líneas de ayuda siguen
+            disponibles:{" "}
+            <a
+              href={hrefAyuda({ desde: "eco" })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold underline underline-offset-2"
+              style={{ color: "var(--fg-link-strong)" }}
+            >
+              ver líneas de ayuda
+            </a>
+            .
+          </p>
+        </div>
       ) : null}
       <div className="flex items-end gap-2">
         <textarea

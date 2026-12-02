@@ -72,6 +72,14 @@ export function useSesionVigente(): boolean {
   return useContext(SesionVigenteContext);
 }
 
+/**
+ * La cuenta del panel, o `null` si no hay panel o no se sabe de quién es. Una
+ * pantalla montada bajo `SoloDeEstaCuenta` sabe que es también la suya.
+ */
+export function useMarcaDelPanel(): string | null {
+  return useContext(MarcaDelPanelContext);
+}
+
 function leerMarca(): string | null {
   try {
     return window.localStorage.getItem(CLAVE_MARCA);
@@ -117,8 +125,14 @@ async function marcaDelServidor(): Promise<string | null | undefined> {
 /**
  * Las pestañas preguntan de una en una. A la vez, con el token vencido, cada una
  * renovaría el mismo refresco y todas menos la primera lo encontrarían gastado.
+ *
+ * Se exporta para que la renovación del acceso del chat de Eco
+ * (`lib/eco/acceso-del-chat.ts`) guarde el MISMO turno: es la misma cookie y el
+ * mismo refresco, y dos turnos distintos volverían a gastarlo dos veces.
  */
-async function porTurno(pregunta: () => Promise<Response>): Promise<Response> {
+export async function porTurno(
+  pregunta: () => Promise<Response>,
+): Promise<Response> {
   // Sin ello —un navegador viejo, o una página sin HTTPS— se pregunta igual.
   const turnos: LockManager | undefined = navigator.locks;
   return turnos ? await turnos.request(CLAVE_MARCA, pregunta) : pregunta();

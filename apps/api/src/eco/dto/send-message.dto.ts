@@ -11,21 +11,26 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
+import { ECO_MAX_CIPHERTEXT_B64, ECO_MAX_MESSAGE_CHARS } from "@psico/types";
 
 /**
  * Max chars accepted in `textPlaintext`. ~2000 chars ≈ 500 tokens — well
  * under the LLM context budget and aligned with the design's "respuestas
  * cortas" voice. Hard-cap to prevent abuse (paying tokens for someone who
  * dumps a book chapter).
+ *
+ * Shared with the clients (`@psico/types/eco-message-limits`): on this `@Sse()`
+ * route a validation failure reaches the browser as an HTTP 200 text frame, so
+ * the web chat checks the same limit before sending.
  */
-const MAX_PLAINTEXT_LEN = 2000;
+const MAX_PLAINTEXT_LEN = ECO_MAX_MESSAGE_CHARS;
 
 /**
  * Max base64url length for ciphertext + nonce. The plaintext cap above
  * means ciphertext is at most ~2730 chars (b64 expansion ~1.36× + AEAD
  * overhead). We cap at 4096 to leave room for unicode multi-byte.
  */
-const MAX_CIPHER_B64_LEN = 4096;
+const MAX_CIPHER_B64_LEN = ECO_MAX_CIPHERTEXT_B64;
 const NONCE_B64_LEN = 32; // 24 raw bytes → 32 base64url chars
 
 /**

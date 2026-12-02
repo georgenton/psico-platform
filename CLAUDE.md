@@ -4647,6 +4647,45 @@ del aviso de crisis y el transporte móvil siguen en la ficha §2.10.
 
 ---
 
+### Sesión — 2026-12-02 ✅ COMPLETADA — Las pruebas de la API dejan de leer el `.env`
+
+**Rama:** `fix/api-tests-sin-dotenv` · **Sin desplegar:** no cambia nada servido
+**Tests:** API 5126 / 91 saltadas (+6) · typecheck ×2 · eslint · prettier
+**Mutación:** 4 de 4 muertas
+
+**La causa del `pre-push` del 30-11** (5120 pasadas y 12 errores no
+capturados de ioredis). `ConfigModule.forRoot` lee `<cwd>/.env` por defecto y
+copia sus claves a `process.env`; Vitest corre con el cwd en `apps/api`, así
+que el `.env` del desarrollador entraba en las pruebas. El arnés E2E ya
+sustituía `REDIS_CLIENT` por ioredis-mock, pero BullMQ abre sus propios
+sockets, uno por cola, y con `REDIS_URL` puesto marcaban el Redis de Docker.
+CI no lo veía porque no tiene `.env`.
+
+**Medido, no supuesto.** Una sola prueba E2E abrió 16 conexiones a
+`psico-redis` (con unas 3 del healthcheck dentro). Una batería completa, 132
+clientes distintos desde fuera del contenedor (muestreo: cota inferior); con el
+arreglo, **0**. Con Redis apuntado a una dirección que no contesta salen
+exactamente **12 `connect ETIMEDOUT`**, una por cola, las mismas del 30-11; con
+el arreglo, 0. Y con `psico-redis` parado, la batería pasa entera. Los
+rechazos «Connection is closed.» no se reprodujeron a voluntad: dependen de un
+instante que no logré provocar.
+
+**El arreglo.** `config/config-module-options.ts` da las opciones de los dos
+`ConfigModule.forRoot` (AppModule y el worker), con `ignoreEnvFile` bajo
+`NODE_ENV=test`, la misma señal que ya usan `createBullConnection` y
+`JobsService`. Fuera de las pruebas nada cambia. Optar por un Redis real sigue
+siendo posible y es explícito: `REDIS_URL=… pnpm --filter @psico/api test`.
+Hay prueba con el `ConfigModule` real contra un `.env` temporal, su control
+contrario, y un trinquete que exige que todo `forRoot` pase por la función.
+
+> **Dos errores de instrumento.** Ejecutar vitest desde otra carpeta, para leer
+> otro `.env`, rompe las pruebas que leen rutas relativas: el «23 ficheros
+> fallidos» de ese intento era mío. Y un `ln -sf` sobre un enlace a carpeta
+> creó `apps/api/src/src` apuntando a sí mismo y colgó una ejecución; se quitó
+> y no queda ninguno.
+
+---
+
 ### 🧭 Trabajo vigente — corte del 2026-11-25
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo

@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { BullModule } from "@nestjs/bullmq";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import { validate } from "../config";
+import { configModuleOptions } from "../config";
 import { PrismaModule } from "../prisma";
 import { RedisModule } from "../redis";
 import { StorageModule } from "../storage";
@@ -116,7 +116,7 @@ export const WORKER_PROCESSORS = [
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate }),
+    ConfigModule.forRoot(configModuleOptions()),
     PrismaModule,
     RedisModule,
     StorageModule,

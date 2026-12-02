@@ -24,7 +24,11 @@ const STUBS = {
   VOICE_PROVIDER: "whisper",
   OPENAI_API_KEY: "sk-stub",
   NODE_ENV: "test",
-  // REDIS_URL intentionally unset → RedisModule falls back to ioredis-mock.
+  // REDIS_URL intentionally unset → RedisModule and the BullMQ queues fall
+  // back to ioredis-mock. It stays unset even when the developer's
+  // `apps/api/.env` sets it: under NODE_ENV=test the ConfigModule does not
+  // read `.env` (see `config/config-module-options.ts`). To run against a real
+  // Redis, set REDIS_URL in the shell on purpose.
 } as const;
 
 for (const [k, v] of Object.entries(STUBS)) {

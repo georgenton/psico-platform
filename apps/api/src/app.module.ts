@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
-import { validate } from "./config";
+import { configModuleOptions } from "./config";
 import { PrismaModule } from "./prisma";
 import { RedisModule } from "./redis";
 import { AuthModule } from "./auth";
@@ -43,10 +43,7 @@ import { AppThrottlerModule, IdempotencyInterceptor } from "./shared";
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      validate,
-    }),
+    ConfigModule.forRoot(configModuleOptions()),
     PrismaModule,
     RedisModule, // global — exposes REDIS_CLIENT token
     AppThrottlerModule, // global ThrottlerGuard via APP_GUARD

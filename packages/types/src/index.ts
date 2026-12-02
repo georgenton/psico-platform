@@ -4122,6 +4122,11 @@ export * from "./crisis-catalog";
 // Plan— y contarlo dos veces es cómo acabaron diciendo horas distintas.
 export * from "./eco-reset";
 
+// Los límites de tamaño de un mensaje a Eco. Compartidos porque el cliente tiene
+// que comprobarlos ANTES de enviar: el rechazo del servidor llega como un marco
+// de texto en un flujo SSE con estado 200, no como un 400.
+export * from "./eco-message-limits";
+
 // Lo que se lee mientras una cuenta tiene la eliminación programada. Compartido
 // porque web y móvil decían, los dos, la fecha en que se PIDIÓ.
 export * from "./account-deletion";

@@ -10,6 +10,11 @@ import type {
 } from "@psico/types";
 import { useDiaryKey } from "@/lib/crypto/diary-key-context";
 import { UnlockGate } from "@/components/dashboard/diario/UnlockGate";
+import {
+  type ObtenerAcceso,
+  fetchConAcceso,
+  useAccesoDeEco,
+} from "@/lib/eco/acceso-del-chat";
 import { consumeEcoReaderHandoff } from "@/lib/eco/reader-handoff";
 import { ChatArea } from "./ChatArea";
 import { EcoSuggestions } from "./EcoSuggestions";
@@ -21,22 +26,20 @@ import { ThreadRail } from "./ThreadRail";
  * client-side (cookies live in the server). The streaming call inside
  * ChatArea uses `ecoApi.sendMessage` which accepts an explicit baseUrl +
  * token.
+ *
+ * The token comes from `useAccesoDeEco`, which renews it: the one the page
+ * rendered with lives fifteen minutes, and the rail outlives it.
  */
 async function ecoFetch<T>(
   apiBase: string,
-  token: string | null,
+  obtenerAcceso: ObtenerAcceso,
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const res = await fetch(`${apiBase}${path}`, {
-    ...init,
-    headers: {
-      ...(init?.headers ?? {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  if (!res.ok) throw new Error(`ECO_HTTP_${res.status}`);
-  return res.json() as Promise<T>;
+  const r = await fetchConAcceso(obtenerAcceso, `${apiBase}${path}`, init);
+  if ("acceso" in r) throw new Error(`ECO_ACCESS_${r.acceso.estado}`);
+  if (!r.res.ok) throw new Error(`ECO_HTTP_${r.res.status}`);
+  return r.res.json() as Promise<T>;
 }
 
 /**
@@ -66,6 +69,7 @@ export function EcoShell({
   token: string | null;
 }) {
   const { ecoKey, isLegacyAccount } = useDiaryKey();
+  const obtenerAcceso = useAccesoDeEco(token);
 
   const [rail, setRail] = useState<EcoThreadRailItem[]>(initialRail);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(
@@ -103,21 +107,21 @@ export function EcoShell({
     try {
       const next = await ecoFetch<EcoThreadListResponse>(
         apiBase,
-        token,
+        obtenerAcceso,
         "/eco/threads",
       );
       setRail(next.rail);
     } catch {
       // Network blip — keep the stale rail; the user can refresh manually.
     }
-  }, [apiBase, token]);
+  }, [apiBase, obtenerAcceso]);
 
   // Creates a new thread, makes it active, refreshes rail.
   const createThread = useCallback(async () => {
     try {
       const created = await ecoFetch<EcoThreadCreatedResponse>(
         apiBase,
-        token,
+        obtenerAcceso,
         "/eco/threads",
         { method: "POST", headers: { "Content-Type": "application/json" } },
       );
@@ -127,7 +131,7 @@ export function EcoShell({
       // No-op — the user can hit "Nuevo hilo" again. Surfacing transient
       // errors here would be noisy.
     }
-  }, [apiBase, token, refreshRail]);
+  }, [apiBase, obtenerAcceso, refreshRail]);
 
   // If we landed without an active thread (empty rail), auto-create one
   // so the composer has something to write to. We track "did we already

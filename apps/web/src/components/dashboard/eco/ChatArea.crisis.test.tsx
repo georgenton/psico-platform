@@ -217,7 +217,11 @@ describe("si llegó, se queda en pantalla", () => {
     await enviar();
     await seVe();
     final = "cierra";
-    guion = [];
+    // The second attempt is a real, confirmed one. An empty stream would not
+    // do: since the chat stopped treating "closed with no frame" as success
+    // (an API validation failure on this SSE route looks exactly like that),
+    // it rewinds the draft.
+    guion = [{ event: "done", data: { messageId: "m2" } } as EcoSseEvent];
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: /enviar/i }));

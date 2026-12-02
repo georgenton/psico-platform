@@ -4649,9 +4649,15 @@ del aviso de crisis y el transporte móvil siguen en la ficha §2.10.
 
 ### Sesión — 2026-12-02 ✅ COMPLETADA — Las pruebas de la API dejan de leer el `.env`
 
-**Rama:** `fix/api-tests-sin-dotenv` · **Sin desplegar:** no cambia nada servido
-**Tests:** API 5126 / 91 saltadas (+6) · typecheck ×2 · eslint · prettier
+**PR:** [#904](https://github.com/georgenton/psico-platform/pull/904), squash `c310a672` sobre el HEAD revisado `fab14915` (15/15; CI de push 46924190863 y de pull_request 46924776451) · Release de `c310a672` en verde (46948691065: Full CI y Changesets; API 5126)
+**Sin desplegar, y no hace falta:** la opción sólo cambia bajo `NODE_ENV=test`; fuera de ese modo la configuración es la de antes
+**Tests:** API 5126 / 91 saltadas (+6) · PostgreSQL 1471 · typecheck ×2 · eslint · prettier
 **Mutación:** 4 de 4 muertas
+
+**La garantía, con su alcance exacto:** las pruebas dejan de incorporar el
+archivo `.env` local. Una `REDIS_URL` que ya venga en el entorno del proceso
+sigue permitiendo usar Redis real. No es un aislamiento frente a cualquier
+configuración de la terminal: lo que se exporte en ella sigue entrando.
 
 **La causa del `pre-push` del 30-11** (5120 pasadas y 12 errores no
 capturados de ioredis). `ConfigModule.forRoot` lee `<cwd>/.env` por defecto y
@@ -4668,7 +4674,16 @@ arreglo, **0**. Con Redis apuntado a una dirección que no contesta salen
 exactamente **12 `connect ETIMEDOUT`**, una por cola, las mismas del 30-11; con
 el arreglo, 0. Y con `psico-redis` parado, la batería pasa entera. Los
 rechazos «Connection is closed.» no se reprodujeron a voluntad: dependen de un
-instante que no logré provocar.
+instante que no logré provocar. **Reproducidas, las conexiones accidentales y
+los `ETIMEDOUT`; el error exacto, no.** Y este mecanismo no explica por sí solo
+todos los fallos históricos del `pre-push`: es la tercera causa con nombre,
+después de Pandoc (#867) y supertest (#885).
+
+**Qué valió como aceptación.** Las mediciones con un `.env` propio se hicieron
+en una copia del repositorio con enlaces simbólicos, que tenía **9 fallos
+propios** en 5 ficheros —por las rutas, no por Redis— antes y después. Esa
+copia fue instrumento, no prueba de aceptación: la batería normal del
+repositorio y la CI terminaron en verde.
 
 **El arreglo.** `config/config-module-options.ts` da las opciones de los dos
 `ConfigModule.forRoot` (AppModule y el worker), con `ignoreEnvFile` bajo
@@ -4686,6 +4701,63 @@ contrario, y un trinquete que exige que todo `forRoot` pase por la función.
 
 ---
 
+### Sesión — 2026-12-02 ✅ COMPLETADA — El chat de Eco renueva su acceso, y lo que no sale no se da por enviado
+
+**PR:** [#905](https://github.com/georgenton/psico-platform/pull/905), squash `6d4b3387` sobre el HEAD revisado `4e5d005b` (16/16, push y pull_request) · Release de `6d4b3387` en verde (46957070935: Full CI y Changesets) · versión integrada en [#906](https://github.com/georgenton/psico-platform/pull/906) (`3fcebec1`): `@psico/types` 0.15.0 y `@psico/api-client` 0.5.1, privado, sin publicación externa
+**Servido:** **sólo la Web**, en `6d4b3387` (desplegada a las 20:00 UTC, healthy, leído del contenedor). La API sigue en `eabe123a` y el worker en `31c843f4`: no cambian de comportamiento, así que no se reconstruyeron. Antes de desplegar: disco al 63 %, ninguna construcción en curso, respaldo del 01-12 OK y tres imágenes de Web anteriores conservadas
+**Sobre lo servido:** **13 de 13** con la cuenta sintética, la pantalla abierta 16 minutos hasta que venció el acceso: renovó con la marca de la cuenta, envió con otro token, Eco respondió 200, salió el aviso de crisis y el navegador guardó el par rotado; el mensaje largo no salió, dijo sus caracteres y dejó la ayuda a un enlace
+**Tests:** Web 3246 (+36) · API Eco 219 / 1 saltada, con la paridad de longitud · typecheck ×2 · eslint · prettier
+**Mutación:** 16 de 16 muertas
+
+**Reproducido contra staging, con una cuenta sintética y sin llamar al modelo.**
+Tres casos en los que el mensaje no llega a analizarse, tampoco el de quien
+pide ayuda:
+
+- un acceso de la página con **16,9 min** recibe **401** antes del análisis;
+- el límite de frecuencia (30 por minuto) recibe **429**;
+- un mensaje de **2034 caracteres** vuelve como **HTTP 200** con un único marco
+  `event: error` de texto plano. El analizador sólo lee JSON, así que el intento
+  terminaba sin ningún evento y **el mensaje quedaba en pantalla como enviado**.
+
+El primero estaba en la ficha como deducido; el tercero no estaba, y era peor.
+**Control positivo:** la misma frase, corta y con acceso vigente, recibe el aviso
+de crisis.
+
+**El arreglo reutiliza la sesión que ya existe**, sin un segundo protocolo:
+`/dashboard/eco/acceso` cuelga de `/dashboard`, donde el middleware ya renueva el
+par vencido. Se pregunta por turno, con el mismo cerrojo de `cuenta-vigente`, y
+la ruta sólo entrega el token si la petición trae **la marca de esa cuenta**. Un
+401 renueva una vez y repite; el mismo token de vuelta es una sesión revocada y
+no se repite. La longitud se comprueba antes de enviar con el conteo exacto de
+validator.js, y los límites viven en `@psico/types` con el mismo valor que la
+API. Todo envío que no sale lo dice, conserva el mensaje y deja a mano
+«ver líneas de ayuda». **Cuotas, frecuencia, tamaño, detector de crisis y
+`/ayuda` no cambian**, y la API no necesita desplegarse.
+
+**Una revisión independiente encontró cinco cosas, corregidas en el mismo PR.**
+La más seria: una sola redirección se leía como sesión terminada, y el enlace
+iba a `/logout`. Pero una redirección puede ser otra pestaña renovando a la vez,
+porque la API registra el reuso del refresh sin revocar la familia. Ahora se
+espera 1,5 s y se pregunta otra vez, y el enlace va a `/login`, que no puede
+cerrar una sesión viva. Las otras cuatro:
+
+- el historial ya no habla de un mensaje no enviado;
+- el conteo descuenta sólo el selector que sigue a otro carácter;
+- reportar, la resonancia, las sugerencias y el panel del lector usan el acceso
+  renovado;
+- la ruta exige la marca.
+
+**Lo que no cambia:** el móvil, que es alcance separado y cuyo transporte de Eco
+sigue defectuoso (§2.10 de la ficha). El límite de frecuencia y una sesión
+terminada de verdad **siguen impidiendo el análisis**: lo que cambia es que la
+pantalla lo dice y la ayuda queda a un enlace.
+
+**Y el inventario de producción**, escrito sin crear nada:
+[docs/operations/inventario-produccion.md](docs/operations/inventario-produccion.md),
+con nueve decisiones que lo condicionan.
+
+---
+
 ### 🧭 Trabajo vigente — corte del 2026-11-25
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo
@@ -4699,7 +4771,7 @@ sección, manda esta sección.
 |                     |                                                                                                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Qué se decide**   | **[la ficha](docs/operations/tramo-a-produccion.md)** — la **única** lista vigente: **siete** decisiones; lo demás es verificación, material o ejecución (§0)                                                                                                                   |
-| Servido             | API en **`eabe123a`**, Web en **`5bd79785`** (30-11, #902), worker en **`31c843f4`**, leído del contenedor · `ready=true`, 71/71, listas vacías · compras y terapia cerradas, padrón y destinatarios sin cambio                                                                 |
+| Servido             | API en **`eabe123a`**, Web en **`6d4b3387`** (02-12, #905: el chat de Eco renueva su acceso), worker en **`31c843f4`**, leído del contenedor · compras y terapia cerradas, padrón y destinatarios sin cambio                                                                    |
 | Aceptación estética | ⬜ tuya, **en curso**. El 30-11 pediste y autorizaste dos ajustes de texto en «Privacidad del Diario y de Eco», ya servidos. [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y esos dos ajustes en su asunto |
 | Ayuda en crisis     | ✅ una fuente, sólo lo acreditado · ⬜ falta quién la valide                                                                                                                                                                                                                    |
 | Terapia             | ✅ cerrada y servida; no es una decisión pendiente                                                                                                                                                                                                                              |
@@ -4708,7 +4780,7 @@ sección, manda esta sección.
 | Piloto B            | ⬜ dos autorizaciones separadas                                                                                                                                                                                                                                                 |
 | Textos públicos     | borradores en Notion, sin publicar; faltan los datos del responsable                                                                                                                                                                                                            |
 | Imágenes            | tres cosas distintas: archivadas y cargadas ✅ · reversión ❌ · recuperación completa ❌                                                                                                                                                                                        |
-| Producción          | **No existe como recurso** y no está preparada                                                                                                                                                                                                                                  |
+| Producción          | **No existe como recurso** y no está preparada · su [inventario](docs/operations/inventario-produccion.md), escrito el 02-12 sin crear nada, termina en nueve decisiones                                                                                                        |
 
 > **Lo que esta tanda NO hace.** No contrata, no activa avisos ni Sentry, no abre
 > B ni cobros, no invita, no publica contenido editorial y no declara producción.

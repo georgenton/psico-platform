@@ -4820,9 +4820,10 @@ las decisiones son su §1 y el inventario dice qué hace falta en cada paso.
 opcional). Los **textos públicos** entran en la secuencia, **antes** del corte.
 El **correo de producción** no tenía decisión del propietario aunque dos frases
 lo daban por elegido: pasa a la decisión 9, con postura provisional de canario
-(la bandeja de QA). Y la **capacidad** se midió en vez de suponerla: hoy no
-caben cinco recursos más con holgura, y es la decisión 8, gasto recurrente,
-separada del ensayo de nivel 4, que es temporal.
+(la bandeja de QA). Y la **capacidad** se midió en vez de suponerla —disco al 63 % y lo que ocupa
+cada imagen y cada construcción— y, **calculado** con esas medidas, cinco
+recursos más no caben con holgura. Es la decisión 8, gasto recurrente, separada
+del ensayo de nivel 4, que es temporal.
 
 ---
 
@@ -4846,8 +4847,8 @@ sección, manda esta sección.
 | Sentry               | ⬜ **condición de producción** (decisión 3): preparado sin DSN; falta la región                                                                                                                                                  |
 | Textos y ayuda       | ⬜ condicionan **el corte**, no sólo la apertura (decisión 5): borradores en Notion, sin publicar                                                                                                                                |
 | Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                               |
-| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, hoy no caben cinco recursos más con holgura                                                                                                                               |
-| Correo de producción | ⬜ **sin decisión tuya** (decisión 9): canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                                   |
+| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, disco al 63 %; **calculado** con esas medidas, cinco recursos más no caben con holgura                                                                                    |
+| Correo de producción | ⬜ **aún sin decidir** (decisión 9); mientras, canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                           |
 | Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                               |
 | Producción           | **No existe como recurso** y no está preparada                                                                                                                                                                                   |
 

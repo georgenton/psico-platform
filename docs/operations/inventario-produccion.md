@@ -19,6 +19,14 @@ Dónde encaja: las puertas de producción viven en
 [la ficha §5](tramo-a-produccion.md). Esto es el **orden 10** de la ficha —«falta
 escribir su inventario»—, y lo que necesita el **orden 9**.
 
+> **Conciliado el 2026-12-03.** Hay **un solo procedimiento**: el **orden** es el de
+> la ficha §5, las **decisiones** son las de la ficha §1, y este documento dice
+> **qué** hay que tener en cada paso. La primera versión discrepaba en tres cosas,
+> corregidas aquí y en la ficha: trataba Sentry como opcional («si se decide
+> activarlo») cuando es condición de producción; dejaba fuera de su secuencia los
+> textos públicos, que la ficha exige antes del corte; y numeraba nueve decisiones
+> que repetían cinco de la ficha. Su §9 ahora sólo dice adónde fue cada una.
+
 ---
 
 ## 1 · Recursos
@@ -49,7 +57,7 @@ importa es la de credenciales y destinos.
 | Modelo, embeddings, voz   | claves **propias de producción** del proveedor de modelo, del de embeddings y del de transcripción      | no existen; staging usa las suyas                                      |
 | Pagos                     | cuenta, precios y webhook de producción                                                                 | **no hacen falta para salir**: las compras salen cerradas (§5). Ver §4 |
 | Push web                  | un **par VAPID nuevo**                                                                                  | no existe; se genera con `pnpm --filter @psico/api gen:vapid`          |
-| Observabilidad            | un proyecto de Sentry de producción y sus DSN                                                           | **decisión pendiente** (ficha §2.3)                                    |
+| Observabilidad            | un proyecto de Sentry de producción y sus DSN                                                           | **condición de producción** (ficha §1, decisión 3): falta la región    |
 | DNS                       | `api.feelverse.app`. `feelverse.app` y `www` ya resuelven al servidor, sin recurso que los reclame      | `api.feelverse.app` **no consta** (ficha §5, orden 14)                 |
 
 ---
@@ -93,28 +101,28 @@ qué se hace con cada una.
 Staging **no usa los valores por defecto del código** en dos de ellas, y conviene no
 copiar staging sin mirarlo:
 
-| Variable                                                                           | Staging hoy          | Por defecto en el código | Producción                                                               |
-| ---------------------------------------------------------------------------------- | -------------------- | ------------------------ | ------------------------------------------------------------------------ |
-| `NODE_ENV`, `PSICO_DEPLOYED`                                                       | `production`, `true` | —                        | iguales                                                                  |
-| `EMOTIONAL_MAP_V2`, `EMOTIONAL_MAP_OU`, `EMOTIONAL_MAP_PUBLIC`                     | `on`                 | `on`                     | iguales                                                                  |
-| `EMOTIONAL_MAP_LEGACY_UI`, `EMOTIONAL_MAP_LLM_SCORING`, `EMOTIONAL_MAP_EWS_PUBLIC` | `off`                | `off`                    | iguales                                                                  |
-| `EMOTIONAL_MAP_NARRATOR`                                                           | **`off`**            | `on`                     | **decidir**: encendido llama al modelo por cada mapa narrado             |
-| `CONTENT_RESONANCE`                                                                | **`off`**            | `on`                     | **decidir**: el ciclo de resonancias confirmadas                         |
-| `EMOTIONAL_MAP_CACHE_EPOCH`, `EMOTIONAL_MAP_FACTS_EPOCH`                           | puestas              | —                        | empezar de cero: la caché de producción nace vacía                       |
-| `VOICE_PROVIDER`, `VIDEO_PROVIDER`                                                 | `whisper`, `console` | iguales                  | iguales; `console` = sin vídeo de terapia, coherente con Terapia cerrada |
+| Variable                                                                           | Staging hoy          | Por defecto en el código | Producción                                                                                           |
+| ---------------------------------------------------------------------------------- | -------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`, `PSICO_DEPLOYED`                                                       | `production`, `true` | —                        | iguales                                                                                              |
+| `EMOTIONAL_MAP_V2`, `EMOTIONAL_MAP_OU`, `EMOTIONAL_MAP_PUBLIC`                     | `on`                 | `on`                     | iguales                                                                                              |
+| `EMOTIONAL_MAP_LEGACY_UI`, `EMOTIONAL_MAP_LLM_SCORING`, `EMOTIONAL_MAP_EWS_PUBLIC` | `off`                | `off`                    | iguales                                                                                              |
+| `EMOTIONAL_MAP_NARRATOR`                                                           | **`off`**            | `on`                     | **`off`**, como staging: encenderlo llama al modelo por cada mapa narrado y sería su propia decisión |
+| `CONTENT_RESONANCE`                                                                | **`off`**            | `on`                     | **`off`**, como staging: abrir el ciclo de resonancias sería su propia decisión                      |
+| `EMOTIONAL_MAP_CACHE_EPOCH`, `EMOTIONAL_MAP_FACTS_EPOCH`                           | puestas              | —                        | empezar de cero: la caché de producción nace vacía                                                   |
+| `VOICE_PROVIDER`, `VIDEO_PROVIDER`                                                 | `whisper`, `console` | iguales                  | iguales; `console` = sin vídeo de terapia, coherente con Terapia cerrada                             |
 
 ### 2.4 Ausentes a propósito, o pendientes de una decisión
 
-| Variable                                         | Hoy en staging   | En producción                                                                                                                                                                              |
-| ------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BILLING_PURCHASES`                              | ausente          | **ausente**: compras cerradas (§5)                                                                                                                                                         |
-| `THERAPY_OFFER`                                  | ausente          | **ausente**: Terapia cerrada (§5)                                                                                                                                                          |
-| `EMAIL_ALLOWLIST`                                | puesta           | **decisión explícita.** Ausente en producción significa «escribe a tus usuarios», y el worker manda el digest semanal a toda cuenta con el aviso activo. Puesta, restringe. No por omisión |
-| `GUIDE_ROLLOUT_MODE`, `GUIDE_PILOT_USER_IDS`     | `pilot` + padrón | **decisión**: `off`, o `pilot` con su propio padrón. Los ids de staging no existen en producción                                                                                           |
-| `CIRCLES_ROLLOUT_MODE`, `CIRCLES_PILOT_USER_IDS` | `pilot` + padrón | ídem                                                                                                                                                                                       |
-| `EEC_C01_GUIDED_SUITE_V1`                        | `on`             | sólo tiene efecto si el modo guiado está abierto                                                                                                                                           |
-| `SENTRY_DSN` (los cinco procesos)                | ausente          | decisión de Sentry (ficha §2.3)                                                                                                                                                            |
-| `GOOGLE_CLIENT_ID`                               | ausente          | ausente: sin él no se ofrece el botón, que es un estado honesto                                                                                                                            |
+| Variable                                         | Hoy en staging   | En producción                                                                                                                                                                                                         |
+| ------------------------------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BILLING_PURCHASES`                              | ausente          | **ausente**: compras cerradas (§5)                                                                                                                                                                                    |
+| `THERAPY_OFFER`                                  | ausente          | **ausente**: Terapia cerrada (§5)                                                                                                                                                                                     |
+| `EMAIL_ALLOWLIST`                                | puesta           | **la bandeja de QA, como canario**, hasta la decisión 9 de la ficha. Ausente significa «escribe a toda cuenta» —también el digest semanal del worker— y no hay decisión del propietario que lo autorice (ficha §2.12) |
+| `GUIDE_ROLLOUT_MODE`, `GUIDE_PILOT_USER_IDS`     | `pilot` + padrón | **`off`**: es lo que ve hoy toda cuenta fuera del padrón. Abrirlo es la decisión B (ficha §1, 6), no una de producción. Los ids de staging no existen allí                                                            |
+| `CIRCLES_ROLLOUT_MODE`, `CIRCLES_PILOT_USER_IDS` | `pilot` + padrón | **`off`**, por lo mismo; abrir Círculos sería su propia decisión                                                                                                                                                      |
+| `EEC_C01_GUIDED_SUITE_V1`                        | `on`             | sólo tiene efecto si el modo guiado está abierto                                                                                                                                                                      |
+| `SENTRY_DSN` (los cinco procesos)                | ausente          | **puesta**: condición de producción. `SENTRY_DSN` en API, worker y Web, y `NEXT_PUBLIC_SENTRY_DSN` al construir la Web (ficha §2.3)                                                                                   |
+| `GOOGLE_CLIENT_ID`                               | ausente          | ausente: sin él no se ofrece el botón, que es un estado honesto                                                                                                                                                       |
 
 **La imagen de la Web no se promueve de staging.** Sus `NEXT_PUBLIC_*` se hornean al
 construir —la URL de la API, el entorno y la clave pública de push—, así que la Web
@@ -134,7 +142,7 @@ falta (§7).
 | Almacenamiento       | bucket propio con credencial **acotada a ese bucket**. Dos procesos del worker borran objetos a partir de filas de la base; con una credencial de cuenta entera, una base equivocada borraría en el bucket equivocado                                                       |
 | Sesiones             | `JWT_SECRET` distinto, y las cookies son **de host** (`lib/cookies.ts` no fija `domain`): `staging.feelverse.app` y `feelverse.app` no comparten sesión                                                                                                                     |
 | Correo               | credencial propia. El dominio verificado es el mismo y eso es correcto: el remitente es la marca, no el entorno                                                                                                                                                             |
-| Procesos programados | el worker de producción corre sus propios crons (digest, recordatorios, resúmenes, instantáneas, cohortes, borrados). **No se arranca con correo activo antes de decidir `EMAIL_ALLOWLIST`**                                                                                |
+| Procesos programados | el worker de producción corre sus propios crons (digest, recordatorios, resúmenes, instantáneas, cohortes, borrados). **Arranca con el correo en canario** (sólo la bandeja de QA) hasta la decisión 9                                                                      |
 | Respaldo             | destino y retención propios; el de staging no se reutiliza                                                                                                                                                                                                                  |
 | Servidor             | **compartido** hoy: el mismo VPS aloja staging y otros seis proyectos. Separarlos es una decisión de gasto (§7)                                                                                                                                                             |
 
@@ -142,17 +150,18 @@ falta (§7).
 
 ## 4 · Integraciones que necesitan una decisión o un insumo
 
-| Integración                       | Qué falta                                                                                                                                                                                                                             | De quién           |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Correo (Resend)                   | la credencial de producción, y **a quién se escribe**: `EMAIL_ALLOWLIST` puesta o ausente                                                                                                                                             | Jorge              |
-| Pagos (Stripe)                    | la API **no arranca** sin las cinco variables. Con las compras cerradas hay dos caminos: valores de modo prueba, o la cuenta real con precios definitivos. Ninguno abre cobros; el segundo depende de las seis condiciones de precios | Jorge              |
-| Modelo, embeddings, transcripción | claves de producción y, si se quiere, un tope de gasto en cada proveedor                                                                                                                                                              | Jorge              |
-| Observabilidad (Sentry)           | organización y región; el DSN del navegador exige reconstruir la Web                                                                                                                                                                  | Jorge (ficha §2.3) |
-| Avisos (respaldo y fallos)        | destino y alcance del canal                                                                                                                                                                                                           | Jorge (ficha §2.4) |
-| DNS                               | crear `api.feelverse.app`                                                                                                                                                                                                             | Jorge              |
-| Aprobación editorial              | si se publica contenido **en** producción, las claves públicas del firmante; si se migra contenido ya aprobado, el procedimiento de migración                                                                                         | Jorge              |
-| Contenido y cuentas iniciales     | qué se siembra: catálogo y capítulos **sí**; las cuentas QA y demo de staging **no**                                                                                                                                                  | Jorge              |
-| Google                            | fuera de la salida, salvo que se decida lo contrario                                                                                                                                                                                  | Jorge              |
+| Integración                       | Qué falta                                                                                                                                                                                                                                  | De quién                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Correo (Resend)                   | la credencial de producción (insumo: tu sesión de Resend) y **a quién se escribe desde el corte** (decisión 9)                                                                                                                             | Jorge                                                        |
+| Pagos (Stripe)                    | la API **no arranca** sin las cinco variables. Con las compras cerradas van **en modo prueba**: es configuración, no una decisión, porque no abre cobros ni cambia el alcance. La cuenta real llega con los precios y sus seis condiciones | yo, con tu sesión de Stripe para emitir la clave restringida |
+| Modelo, embeddings, transcripción | claves de producción y, si se quiere, un tope de gasto en cada proveedor                                                                                                                                                                   | Jorge                                                        |
+| Observabilidad (Sentry)           | la región (decisión 3); el resto —proyectos, DSN, cinco eventos— es trabajo mío. El DSN del navegador exige reconstruir la Web                                                                                                             | Jorge, la región                                             |
+| Textos públicos y contacto        | **resueltos, o una restricción real de acceso, antes del corte** (ficha §5, orden 13). Faltan los datos del responsable y un canal público (ficha §2.7, decisión 5)                                                                        | Jorge (decisión 5)                                           |
+| Avisos (respaldo y fallos)        | destino y alcance del canal                                                                                                                                                                                                                | Jorge (ficha §2.4)                                           |
+| DNS                               | crear `api.feelverse.app` en el corte                                                                                                                                                                                                      | yo, con tu sesión de Cloudflare                              |
+| Aprobación editorial              | publicar en producción las microguías ya aprobadas es un **acto editorial** con su propia decisión, como lo fue en staging; no se deduce de crear los recursos                                                                             | Jorge, cuando toque                                          |
+| Contenido y cuentas iniciales     | catálogo y capítulos **sí**; las cuentas QA y demo de staging **no**. Es configuración                                                                                                                                                     | yo                                                           |
+| Google                            | fuera de la salida, salvo que se decida lo contrario                                                                                                                                                                                       | Jorge                                                        |
 
 ---
 
@@ -162,7 +171,7 @@ falta (§7).
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Compras de planes              | `BILLING_PURCHASES` ausente: la interfaz no ofrece contratar y la API contesta 503 antes de tocar el proveedor |
 | Terapia                        | `THERAPY_OFFER` ausente: 503 antes de leer o escribir; la identidad de demostración vive en código             |
-| Modo guiado y Círculos         | según la decisión de §2.4; `off` los cierra                                                                    |
+| Modo guiado y Círculos         | `off` (§2.4), como lo ve hoy toda cuenta fuera del padrón                                                      |
 | Acceso con Google              | sin `GOOGLE_CLIENT_ID` no se ofrece                                                                            |
 | Cambio de correo               | retirado (#887)                                                                                                |
 | Compartir con un terapeuta     | ninguna pantalla lo ofrece; pendiente de cerrarlo con la puerta de Terapia (ficha §2.10)                       |
@@ -174,57 +183,54 @@ falta (§7).
 
 ## 6 · Antes del corte
 
-En este orden, y ninguno sustituye al anterior:
+El **orden** es el de [la ficha §5](tramo-a-produccion.md); aquí va **qué** tiene que
+estar en cada paso, con su número de orden. Ninguno sustituye al anterior.
 
-1. **Puertas del runbook §4**: hoy faltan la aceptación estética (puerta 1) y el
-   ensayo de nivel 4 (puerta 7).
-2. Los cinco recursos creados con su entorno completo, desplegados **de uno en uno**
-   (runbook §1.5).
-3. API con `ready=true` y `pending` y `failed` vacíos.
-4. `GET /api/health/integrations` diciendo exactamente lo que este inventario espera,
-   ni más ni menos.
-5. El recorrido funcional mínimo del runbook §2.6, con una cuenta de producción
-   creada para eso y retirada después.
-6. **Un respaldo de producción restaurado** en una base desechable, no sólo
-   programado.
-7. Los candidatos de reversión de producción existen (runbook §3.0); en el primer
-   despliegue no hay ninguno, así que la vuelta atrás es **rehacer hacia adelante**.
-8. Sentry con un evento controlado por proceso, si se decide activarlo.
-9. Corte (runbook §5): reclamar los dominios en los recursos de producción, el
-   certificado ya no es el de Traefik por defecto, `www` redirige, los prototipos
-   dan 404 y los webhooks se reapuntan.
+| Orden | Qué tiene que estar                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3     | **Puerta 1**: la aceptación estética (decisión 1)                                                                                                                                                                                                                                                                                                                                                                            |
+| 4     | **Sentry activo y comprobado**: DSN en los tres recursos —`NEXT_PUBLIC_SENTRY_DSN` al construir la Web— y **cinco eventos controlados**, uno por superficie: API, worker, servidor de Web, Edge y navegador. Condición, no opción                                                                                                                                                                                            |
+| 5     | El canal de avisos con su recepción comprobada (decisión 4), extendido a la base de producción                                                                                                                                                                                                                                                                                                                               |
+| 6     | **Puerta 7**: el ensayo de nivel 4 (decisión 2)                                                                                                                                                                                                                                                                                                                                                                              |
+| 8     | La capacidad (decisión 8, §7), las métricas del servidor y la ventana de parches                                                                                                                                                                                                                                                                                                                                             |
+| 9–10  | Los cinco recursos con su entorno completo (§1–§3), desplegados **de uno en uno** (runbook §1.5), con el correo en canario                                                                                                                                                                                                                                                                                                   |
+| 12    | API con `ready=true` y `pending` y `failed` vacíos · `GET /api/health/integrations` diciendo exactamente lo que este inventario espera · el recorrido mínimo del runbook §2.6 con una cuenta creada para eso y retirada después · **un respaldo de producción restaurado** en una base desechable · y la vuelta atrás dicha: en el primer despliegue no hay candidatos (runbook §3.0), así que es **rehacer hacia adelante** |
+| 13    | **Textos públicos resueltos** —privacidad, términos y un canal de contacto—, **o una restricción real de acceso** mientras se preparan (decisión 5, ficha §2.7)                                                                                                                                                                                                                                                              |
+| 14    | Corte (runbook §5): con la decisión 9 tomada, reclamar los dominios en los recursos de producción, el certificado ya no es el de Traefik por defecto, `www` redirige, los prototipos dan 404 y el webhook de Stripe se reapunta                                                                                                                                                                                              |
 
 ---
 
 ## 7 · El servidor: espacio y operación
 
-**Medido el 2026-12-02 a las 19:20 UTC:** disco `/` de 96 GB con **60 GB usados (63 %)
-y 37 GB libres**; 6 núcleos; 11 GiB de memoria; 46 contenedores. Las imágenes de
-staging pesan **~2,9–3,0 GB cada una**; Docker ocupa 44,8 GB en imágenes, de los que
-19,7 son reclamables. El respaldo diario de staging pesa 1,3 MB.
+**Medido el 2026-12-03 a las 22:38 UTC**, diecisiete horas después de la limpieza
+diaria y sin ninguna construcción ese día. Las tres cosas que importan se miden por
+separado, porque sumar tamaños nominales las confunde:
 
-Lo que añadiría producción, por estimación:
+| Qué                                  | Medido                                                                                                                                                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Espacio ocupado**                  | 60 de 96 GB (63 %), 37 libres. Imágenes 44,9 GB (19,7 reclamables), volúmenes 8,1 GB, caché de construcción 2,7 GB. El suelo tras la limpieza sube despacio: 54 % el 10-11, 58 % el 24-11, 61 % el 25-11 |
+| **Espacio propio de cada artefacto** | cada imagen de FeelVerse pesa 2,9 GB y **2,3–2,8 GB son suyos**: sólo comparten 150 MB. Dos construcciones del mismo servicio no se abaratan por parecerse. Hoy hay diez en el disco, unos 27 GB propios |
+| **Pico de construcción**             | medido en staging (ficha §4): +12 GB la primera construcción de la API tras la limpieza, +10 el worker, +5 a +11 la Web; dos construcciones seguidas, 23 GB                                              |
+| Datos                                | PostgreSQL de staging 82 MB, Redis 15 MB. Producción empieza vacía                                                                                                                                       |
+| Memoria                              | 11,7 GB; 5,5 disponibles. Los cinco contenedores de staging usan ~650 MiB                                                                                                                                |
 
-| Concepto                                    | Espacio aproximado                                     |
-| ------------------------------------------- | ------------------------------------------------------ |
-| Tres imágenes en servicio                   | ~9 GB                                                  |
-| Dos candidatas de reversión por servicio    | ~18 GB más                                             |
-| Caché de construcción durante un despliegue | 5–12 GB por construcción, medido en staging (ficha §4) |
-| Datos (PostgreSQL, Redis, volcados locales) | bajo hoy; crece con las personas                       |
+Lo que añadiría producción **en este mismo disco** es un cálculo hecho con esas
+medidas, no un consumo observado: tres imágenes en servicio, ~8,4 GB; con la
+retención que se ve en staging —la imagen en servicio y dos anteriores—, hasta ~25 GB.
+El primer día quedaría en ~68 GB (71 %); una construcción lo subiría a 80–91 GB. Con
+las candidatas de reversión acumuladas, el suelo pasaría a ~85 GB (89 %) y **ninguna
+construcción cabría**. Por eso la capacidad es la **decisión 8** de la ficha, con su
+propuesta.
 
-Con eso, **producción no cabe con holgura en el disco actual junto a staging**, que es
-lo que ya dice la ficha §4. Condiciones mínimas antes de crear recursos:
+Además, con cualquier opción:
 
-- **Ampliar el disco o separar el servidor** (ficha §4, decisión de gasto). Separar
-  además saca a producción del servidor que comparten otros proyectos.
 - Mantener la limpieza diaria de Coolify y **no desplegar producción y staging en la
   misma ventana**.
 - **Activar las métricas del servidor**: hoy Coolify responde «Metrics are not enabled
   for this server», así que el disco y la memoria sólo se ven entrando por SSH.
 - Una ventana para los parches y el reinicio pendiente del servidor (ficha §5,
   orden 8), **antes** del corte y no después.
-- El detector de respaldo ausente (runbook §2.8) extendido a la base de producción, y
-  su canal de aviso decidido.
+- El detector de respaldo ausente (runbook §2.8) extendido a la base de producción.
 
 ---
 
@@ -237,16 +243,19 @@ añade recursos de servidor.
 
 ---
 
-## 9 · Decisiones que condicionan este inventario
+## 9 · Las decisiones
 
-1. Aceptación estética (puerta 1).
-2. Gasto: el ensayo de nivel 4, y **disco ampliado o servidor separado** para
-   producción.
-3. Sentry: organización y región.
-4. Avisos: destino y alcance.
-5. Correo de producción: **a quién se escribe** (`EMAIL_ALLOWLIST`).
-6. Pagos: modo prueba o cuenta real, con las compras cerradas en los dos casos.
-7. Modo guiado, Círculos, narrador y resonancias: abiertos o cerrados en la salida.
-8. Responsables de los textos públicos y de validar las líneas de ayuda (ficha §2.7 y
-   §2.8).
-9. Qué contenido se siembra y si se publica desde producción.
+Viven en **[la ficha §1](tramo-a-produccion.md)**, que es la única lista. Las nueve
+que enumeraba esta sección el 02-12 fueron así:
+
+| Lo que decía aquí                             | Dónde quedó                                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Aceptación estética                           | ficha, decisión 1                                                                                             |
+| Gasto: nivel 4, y disco o servidor            | **dos** decisiones: la 2 (gasto temporal, el ensayo) y la 8 (gasto recurrente, la capacidad)                  |
+| Sentry                                        | ficha, decisión 3; es condición, y sólo falta la región                                                       |
+| Avisos                                        | ficha, decisión 4                                                                                             |
+| Correo de producción                          | ficha, decisión 9                                                                                             |
+| Pagos                                         | **no es una decisión**: modo prueba mientras las compras estén cerradas (§4)                                  |
+| Modo guiado, Círculos, narrador y resonancias | **no es una decisión de producción**: salen como hoy fuera del padrón (§2.3, §2.4). Abrir el modo guiado es B |
+| Textos públicos y ayuda                       | ficha, decisión 5, y orden 13                                                                                 |
+| Contenido sembrado                            | **no es una decisión**: catálogo y capítulos sí, cuentas de staging no; publicar es un acto editorial         |

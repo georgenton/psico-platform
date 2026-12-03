@@ -4127,6 +4127,11 @@ export * from "./eco-reset";
 // de texto en un flujo SSE con estado 200, no como un 400.
 export * from "./eco-message-limits";
 
+// Qué se puede afirmar de un envío a Eco cuando termina: confirmado, rechazado
+// antes de guardar, o incierto. Compartido porque la prueba con PostgreSQL de la
+// API y el chat web tienen que clasificar lo mismo con la misma regla.
+export * from "./eco-send-outcome";
+
 // Lo que se lee mientras una cuenta tiene la eliminación programada. Compartido
 // porque web y móvil decían, los dos, la fecha en que se PIDIÓ.
 export * from "./account-deletion";

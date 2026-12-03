@@ -8,6 +8,7 @@ import type {
   EcoThreadListResponse,
   EcoThreadResponse,
 } from "@psico/types";
+import { ECO_PETICION_RECHAZADA, ecoErrorCopy } from "@psico/types";
 import { apiClient } from "./client";
 import { ApiError } from "./error";
 
@@ -110,6 +111,18 @@ export const ecoApi = {
           buffered = buffered.slice(sep + 2);
           const parsed = parseSseChunk(raw);
           if (parsed) options.onEvent(parsed);
+          else if (esErrorDeTexto(raw)) {
+            // Un marco de error de TEXTO lo escribe Nest cuando algo falla antes
+            // del controlador (la validación): el servidor no guardó nada. Se
+            // nombra para que el cliente lo lea como el rechazo que es.
+            options.onEvent({
+              event: "error",
+              data: {
+                code: ECO_PETICION_RECHAZADA,
+                message: ecoErrorCopy(400).message,
+              },
+            });
+          }
           sep = buffered.indexOf("\n\n");
         }
       }
@@ -143,6 +156,27 @@ export const ecoApi = {
  * stream continue rather than throwing, because a single malformed frame
  * shouldn't terminate the conversation.
  */
+/**
+ * @internal Exported for regression tests only — not part of the public API.
+ *
+ * ¿Es un marco `event: error` cuyo `data` no es JSON? `EcoService` nunca escribe
+ * una línea `event:`; Nest sí, cuando la petición falla antes del controlador.
+ */
+export function esErrorDeTexto(raw: string): boolean {
+  const lineas = raw.split("\n");
+  if (!lineas.some((l) => l.trim() === "event: error")) return false;
+  const data = lineas
+    .filter((l) => l.startsWith("data:"))
+    .map((l) => l.slice(5).trim())
+    .join("");
+  try {
+    JSON.parse(data);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 /** @internal Exported for regression tests only — not part of the public API. */
 export function parseSseChunk(raw: string): EcoSseEvent | null {
   const lines = raw.split("\n");

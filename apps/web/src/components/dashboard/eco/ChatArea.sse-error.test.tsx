@@ -46,8 +46,14 @@ vi.mock("@psico/crypto", () => ({
 
 const delta = (text: string): EcoSseEvent =>
   ({ event: "delta", data: { text } }) as EcoSseEvent;
-const error = (message: string): EcoSseEvent =>
-  ({ event: "error", data: { message } }) as EcoSseEvent;
+// Sin código, como llega un fallo del modelo o de los embeddings visto desde el
+// cliente: ninguno acredita que el mensaje no se guardara.
+const error = (message: string, code?: string): EcoSseEvent =>
+  ({
+    event: "error",
+    data: { message, ...(code ? { code } : {}) },
+  }) as EcoSseEvent;
+const INCIERTO = /no pudimos confirmar el resultado/i;
 const done = (messageId: string): EcoSseEvent =>
   ({ event: "done", data: { messageId } }) as EcoSseEvent;
 
@@ -86,14 +92,35 @@ describe("ChatArea · un error del flujo termina el intento", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("error → cierre, sin texto: aviso, borrador de vuelta y nada guardado", async () => {
+  it("error → cierre, sin texto: resultado incierto, borrador de vuelta y nada inventado", async () => {
+    // Un `error` sin código de negativa puede llegar DESPUÉS de guardar (los
+    // embeddings o el modelo se caen tras el paso 4): no se afirma que no salió.
     guion = [error("Algo salió mal.")];
     montar();
     await escribirYEnviar("hola eco");
 
+    await waitFor(() => expect(screen.getByText(INCIERTO)).toBeInTheDocument());
+    expect(screen.queryByText(/algo salió mal/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("textbox")).toHaveValue("hola eco");
+  });
+
+  it("una negativa ANTES de guardar se presenta como tal (control contrario)", async () => {
+    guion = [
+      error(
+        "Llegaste al límite de mensajes con Eco por hoy.",
+        "ECO_QUOTA_EXCEEDED",
+      ),
+    ];
+    montar();
+    await escribirYEnviar("hola eco");
+
     await waitFor(() =>
-      expect(screen.getByText(/algo salió mal/i)).toBeInTheDocument(),
+      expect(screen.getByText(/llegaste al límite/i)).toBeInTheDocument(),
     );
+    expect(screen.queryByText(INCIERTO)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /revisar la conversación/i }),
+    ).not.toBeInTheDocument();
     expect(await screen.findByRole("textbox")).toHaveValue("hola eco");
   });
 
@@ -108,9 +135,7 @@ describe("ChatArea · un error del flujo termina el intento", () => {
     montar();
     await escribirYEnviar("cuéntame");
 
-    await waitFor(() =>
-      expect(screen.getByText(/algo salió mal/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(INCIERTO)).toBeInTheDocument());
     expect(screen.queryByText(/Lo que describes/)).not.toBeInTheDocument();
     expect(screen.queryByText(/encaja con/)).not.toBeInTheDocument();
     expect(await screen.findByRole("textbox")).toHaveValue("cuéntame");
@@ -135,15 +160,14 @@ describe("ChatArea · un error del flujo termina el intento", () => {
     // Y el compositor queda limpio: esto no es un fallo.
     expect(await screen.findByRole("textbox")).toHaveValue("");
     expect(screen.queryByText(/algo salió mal/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(INCIERTO)).not.toBeInTheDocument();
   });
 
   it("tras el fallo se puede enviar otra vez, y el intento anterior no pisa lo nuevo", async () => {
     guion = [delta("a medias"), error("Algo salió mal.")];
     montar();
     await escribirYEnviar("primer intento");
-    await waitFor(() =>
-      expect(screen.getByText(/algo salió mal/i)).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText(INCIERTO)).toBeInTheDocument());
 
     guion = [delta("Ahora sí "), delta("respondo."), done("m-2")];
     await escribirYEnviar("segundo intento");

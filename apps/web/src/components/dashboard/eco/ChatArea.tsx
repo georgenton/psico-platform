@@ -11,10 +11,18 @@ import type {
   EcoThreadResponse,
 } from "@psico/types";
 import {
+  ECO_ENVIO_INCIERTO,
+  ECO_MARGEN_DE_REVISION_MS,
   ECO_MAX_CIPHERTEXT_B64,
   ECO_MAX_MESSAGE_CHARS,
+  ECO_REVISION_DEL_ENVIO,
+  ECO_REVISION_DEMASIADO_LARGA,
+  type EnvioEcoPorConfirmar,
+  type HallazgoDelEnvioEco,
+  buscarEnvioEco,
   ecoErrorCopy,
   ecoMessageLength,
+  resultadoDelEnvioEco,
 } from "@psico/types";
 import { ApiError, ecoApi } from "@psico/api-client";
 import { decryptString, encryptString } from "@psico/crypto";
@@ -34,7 +42,24 @@ import { ReportMessageModal } from "./ReportMessageModal";
 interface FalloDeEnvio {
   texto: string;
   reingresar: boolean;
+  /**
+   * Presente cuando el resultado no pudo confirmarse: el sobre que salió, el
+   * texto tal como se envió y cuándo terminó el intento. Con eso se ofrece
+   * revisar la conversación ANTES de reenviar.
+   */
+  revisar?: EnvioPorRevisar;
+  /** `estado` cuando lo que se dice no es un fallo (p. ej. «sí llegó»). */
+  tono?: "alerta" | "estado";
 }
+
+interface EnvioPorRevisar {
+  sobre: EnvioEcoPorConfirmar;
+  borrador: string;
+  terminoEn: number;
+}
+
+/** Cuántas páginas de 50 se leen como mucho al revisar la conversación. */
+const PAGINAS_DE_REVISION = 20;
 
 const SESION_TERMINADA: FalloDeEnvio = {
   texto:
@@ -92,6 +117,22 @@ function falloAlLeer(acceso: AccesoFallido): FalloDeEnvio {
   }
 }
 
+/**
+ * La frase de una negativa que consta como anterior a guardar. Una respuesta
+ * 4xx dice su estado; un marco `error` trae su propio mensaje, salvo el hilo
+ * ajeno o inexistente, cuyo «mensaje» es el código máquina y el servidor lo
+ * sustituye por el genérico (#858): esa frase la pone el chat.
+ */
+function textoDelRechazo(
+  estadoHttp: number | null,
+  codigo: string | null,
+  mensaje: string | null,
+): string {
+  if (estadoHttp !== null) return ecoErrorCopy(estadoHttp).message;
+  if (codigo === "ECO_THREAD_NOT_FOUND") return ecoErrorCopy(404).message;
+  return mensaje ?? ecoErrorCopy(null).message;
+}
+
 function demasiadoLargo(largo: number | null): FalloDeEnvio {
   return {
     texto:
@@ -140,6 +181,7 @@ export function ChatArea({
   onComposerSeedConsumed,
   scope,
   tituloComo = "p",
+  margenDeRevisionMs = ECO_MARGEN_DE_REVISION_MS,
 }: {
   threadId: string;
   caps: EcoPersona;
@@ -160,6 +202,8 @@ export function ChatArea({
    * conserva el comportamiento que ya tenía el dock.
    */
   tituloComo?: "p" | "h1";
+  /** Sólo para pruebas: cuánto esperar antes de leer al revisar. */
+  margenDeRevisionMs?: number;
   /**
    * Fase H — reading context for a reader-dock conversation. Scopes the RAG
    * to the book and lets the server offer the chapter's concept as a
@@ -183,6 +227,12 @@ export function ChatArea({
   // Full assistant text accumulated so far (the reveal target).
   const [streamTarget, setStreamTarget] = useState("");
   const [sendError, setSendError] = useState<FalloDeEnvio | null>(null);
+  // Mientras se revisa la conversación tras un resultado incierto.
+  const [revisando, setRevisando] = useState(false);
+  // El hilo que se está viendo AHORA: una revisión que empezó en otro descarta
+  // su resultado en vez de pintarlo aquí.
+  const hiloActual = useRef(threadId);
+  hiloActual.current = threadId;
   // The token the page rendered with lives fifteen minutes; this hands out one
   // that is alive and belongs to this account, renewing it when needed.
   const obtenerAcceso = useAccesoDeEco(token);
@@ -239,6 +289,7 @@ export function ChatArea({
     setPhase("idle");
     finalizeRef.current = null;
     setSendError(null);
+    setRevisando(false);
     void (async () => {
       try {
         const r = await fetchConAcceso(
@@ -352,7 +403,9 @@ export function ChatArea({
   // ─── Send ────────────────────────────────────────────────────────────────
 
   const send = useCallback(async () => {
-    if (!text.trim() || busy) return;
+    // Mientras se revisa la conversación no sale nada: reenviar justo entonces
+    // es el duplicado que la revisión existe para evitar.
+    if (!text.trim() || busy || revisando) return;
     const plain = text.trim();
 
     // The size limit is checked HERE, before anything leaves. Over the limit
@@ -400,6 +453,7 @@ export function ChatArea({
     // con un id inventado y sin `done`. El intento se marca aquí y se cierra
     // abajo, en un solo sitio.
     let fallo: string | null = null;
+    let codigoDeError: string | null = null;
     let avisado = false;
     let doneMessageId: string | null = null;
 
@@ -439,6 +493,23 @@ export function ChatArea({
       setStreamTarget("");
       setPhase("idle");
     };
+
+    /**
+     * El resultado no pudo confirmarse: el mensaje pudo quedar guardado o no.
+     * El texto vuelve a la caja —nada se pierde—, pero ni se dice que no salió
+     * ni se reenvía solo: se ofrece revisar la conversación, buscando ESTE
+     * sobre cifrado, antes de que la persona decida reenviarlo.
+     */
+    const dejarIncierto = () =>
+      rebobinar({
+        texto: ECO_ENVIO_INCIERTO,
+        reingresar: false,
+        revisar: {
+          sobre: { ciphertext: envelope.ciphertext, nonce: envelope.nonce },
+          borrador: plain,
+          terminoEn: Date.now(),
+        },
+      });
 
     // One attempt with a given token. A 401 is thrown before any event is
     // read, so a second attempt never repeats something that was processed.
@@ -482,6 +553,7 @@ export function ChatArea({
                 // cerrarse el flujo, para que no haya dos versiones de qué
                 // significa que este intento falló.
                 fallo = ev.data.message;
+                codigoDeError = ev.data.code ?? null;
                 break;
             }
           },
@@ -521,12 +593,30 @@ export function ChatArea({
       // enseñar el sobre JSON del API con su código dentro (#741).
       console.error("Eco sendMessage failed", err);
       const status = err instanceof ApiError ? err.statusCode : null;
-      rebobinar(
-        status === 401
-          ? SESION_TERMINADA
-          : { texto: ecoErrorCopy(status).message, reingresar: false },
-      );
-      return;
+      if (status === 401) {
+        rebobinar(SESION_TERMINADA);
+        return;
+      }
+      // Un 4xx se negó antes de leer nada. Sin respuesta, con un 5xx o con el
+      // flujo cortado a medias, el mensaje pudo quedar guardado: el servidor lo
+      // escribe antes de emitir el primer marco.
+      const resultado = resultadoDelEnvioEco({
+        confirmado: doneMessageId,
+        estadoHttp: status,
+        codigoDeError,
+      });
+      if (resultado === "rechazado") {
+        rebobinar({
+          texto: textoDelRechazo(status, codigoDeError, fallo),
+          reingresar: false,
+        });
+        return;
+      }
+      if (resultado === "incierto") {
+        dejarIncierto();
+        return;
+      }
+      // `done` llegó antes del corte: el envío consta, y se cierra abajo.
     }
 
     // Crisis takes over immediately — it should feel urgent, not gently typed.
@@ -539,22 +629,26 @@ export function ChatArea({
       return;
     }
 
-    // El flujo se cerró con un error. Lo que haya llegado antes es una
-    // respuesta a medias, no una respuesta: revelarla la presentaría como
-    // completa y la guardaría con un id que nadie emitió. El intento termina
-    // aquí, con el borrador de vuelta.
-    if (fallo) {
-      rebobinar({ texto: fallo, reingresar: false });
+    // Sin `done` no hay confirmación, y sólo una negativa de la lista de
+    // `ECO_RECHAZOS_ANTES_DE_GUARDAR` acredita que no se guardó. El resto —un
+    // flujo que se cerró sin un solo marco legible, un `error` del modelo o de
+    // los embeddings, o una respuesta a medias— puede llegar con el mensaje ya
+    // en la base: el servidor lo guarda antes de emitir el primer `delta`. Lo
+    // que haya llegado de respuesta no se revela como si estuviera completa.
+    const resultado = resultadoDelEnvioEco({
+      confirmado: doneMessageId,
+      estadoHttp: null,
+      codigoDeError,
+    });
+    if (resultado === "rechazado") {
+      rebobinar({
+        texto: textoDelRechazo(null, codigoDeError, fallo),
+        reingresar: false,
+      });
       return;
     }
-
-    // The stream closed without a single frame this chat understands: no
-    // reply, no notice, no error, no `done`. The server never confirmed the
-    // message, so it is not shown as sent. Measured: an API validation failure
-    // on this SSE route arrives exactly like this, as HTTP 200 with one
-    // plain-text frame the parser drops.
-    if (!buffered && doneMessageId === null) {
-      rebobinar({ texto: ecoErrorCopy(null).message, reingresar: false });
+    if (resultado === "incierto") {
+      dejarIncierto();
       return;
     }
 
@@ -581,7 +675,113 @@ export function ChatArea({
     obtenerAcceso,
     onMessageSent,
     scope,
+    revisando,
   ]);
+
+  // ─── Revisar un envío cuyo resultado no pudo confirmarse ──────────────────
+  //
+  // Lee la conversación de verdad —con el acceso del chat— y busca el sobre
+  // cifrado exacto que salió. Las páginas van en orden de creación, así que se
+  // sigue hasta la última: «no aparece» sólo se dice con la conversación leída
+  // ENTERA. Cualquier lectura que falle o se quede a medias responde
+  // `incompleto`, que no demuestra nada, y la revisión puede repetirse.
+  const revisar = useCallback(
+    async (envio: EnvioPorRevisar) => {
+      const hilo = threadId;
+      setRevisando(true);
+      // El servidor puede seguir escribiendo después de que el navegador se fue:
+      // antes del margen, ni la conversación entera dice que no está.
+      const falta = envio.terminoEn + margenDeRevisionMs - Date.now();
+      if (falta > 0) await new Promise((r) => setTimeout(r, falta));
+      const leidos: EcoMessage[] = [];
+      let completa = false;
+      let tope = false;
+      let sesionTerminada = false;
+      try {
+        let cursor: string | undefined;
+        for (let pagina = 0; ; pagina++) {
+          if (pagina === PAGINAS_DE_REVISION) {
+            tope = true;
+            break;
+          }
+          const r = await fetchConAcceso(
+            obtenerAcceso,
+            `${apiBase}/eco/threads/${hilo}${
+              cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
+            }`,
+          );
+          if ("acceso" in r) {
+            sesionTerminada = r.acceso.estado === "sin-sesion";
+            break;
+          }
+          if (!r.res.ok) break;
+          const data = (await r.res.json()) as EcoThreadResponse;
+          leidos.push(...data.messages);
+          if (!data.hasMore) {
+            completa = true;
+            break;
+          }
+          const ultimo = data.messages.at(-1)?.id;
+          if (!ultimo) break;
+          cursor = ultimo;
+        }
+      } catch {
+        completa = false;
+      }
+      // Otro hilo en pantalla: este resultado no es de lo que se ve.
+      if (hiloActual.current !== hilo) return;
+      const hallazgo: HallazgoDelEnvioEco = buscarEnvioEco(
+        leidos,
+        envio.sobre,
+        completa,
+      );
+      // La lista se sustituye sólo con la conversación ENTERA, y sin perder el
+      // aviso de crisis que se pintó aquí y el servidor aún no devuelve.
+      if (completa) {
+        setMessages((antes) => [
+          ...leidos,
+          ...antes.filter(
+            (m) =>
+              m.id.startsWith("crisis-") &&
+              !leidos.some(
+                (l) =>
+                  l.kind === "crisis" && l.assistantText === m.assistantText,
+              ),
+          ),
+        ]);
+        setHasMore(false);
+      }
+      if (hallazgo === "encontrado") {
+        // Ya consta: el texto que sigue en la caja, si nadie lo tocó, es un
+        // duplicado esperando un Enter.
+        setText((t) => (t === envio.borrador ? "" : t));
+      }
+      setSendError(
+        hallazgo === "encontrado"
+          ? {
+              texto: ECO_REVISION_DEL_ENVIO.encontrado,
+              reingresar: false,
+              tono: "estado",
+            }
+          : hallazgo === "ausente"
+            ? {
+                texto: ECO_REVISION_DEL_ENVIO.ausente,
+                reingresar: false,
+                tono: "estado",
+                revisar: envio,
+              }
+            : tope
+              ? { texto: ECO_REVISION_DEMASIADO_LARGA, reingresar: false }
+              : {
+                  texto: ECO_REVISION_DEL_ENVIO.incompleto,
+                  reingresar: sesionTerminada,
+                  revisar: envio,
+                },
+      );
+      setRevisando(false);
+    },
+    [apiBase, threadId, obtenerAcceso, margenDeRevisionMs],
+  );
 
   const confirmOffer = useCallback(async () => {
     if (!offer) return;
@@ -821,8 +1021,10 @@ export function ChatArea({
           text={text}
           onChange={setText}
           onSend={() => void send()}
-          streaming={busy}
+          streaming={busy || revisando}
           error={sendError}
+          onRevisar={(envio) => void revisar(envio)}
+          revisando={revisando}
         />
       </section>
 
@@ -1152,12 +1354,16 @@ function Composer({
   onSend,
   streaming,
   error,
+  onRevisar,
+  revisando,
 }: {
   text: string;
   onChange: (v: string) => void;
   onSend: () => void;
   streaming: boolean;
   error: FalloDeEnvio | null;
+  onRevisar: (envio: EnvioPorRevisar) => void;
+  revisando: boolean;
 }) {
   return (
     <footer
@@ -1166,7 +1372,15 @@ function Composer({
     >
       {error ? (
         <div className="mb-2 space-y-1 text-[12px]">
-          <p role="alert" style={{ color: "var(--color-error-text, #B91C1C)" }}>
+          <p
+            role={error.tono === "estado" ? "status" : "alert"}
+            style={{
+              color:
+                error.tono === "estado"
+                  ? "var(--color-warm-700)"
+                  : "var(--color-error-text, #B91C1C)",
+            }}
+          >
             {error.texto}
             {error.reingresar ? (
               <>
@@ -1175,6 +1389,20 @@ function Composer({
               </>
             ) : null}
           </p>
+          {error.revisar ? (
+            <button
+              type="button"
+              onClick={() => error.revisar && onRevisar(error.revisar)}
+              disabled={revisando}
+              className="rounded-full border-[1.5px] bg-white px-3 py-1 text-[11.5px] font-semibold disabled:opacity-60"
+              style={{
+                borderColor: "var(--color-warm-200)",
+                color: "var(--color-warm-700)",
+              }}
+            >
+              {revisando ? "Revisando…" : "Revisar la conversación"}
+            </button>
+          ) : null}
           {/* Whenever a message could not go through, the public help stays one
               click away. It says nothing about what the message contained:
               when the request never reached the API, nothing was analysed, and

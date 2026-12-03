@@ -1,7 +1,7 @@
 # Ficha de decisiones de lanzamiento
 
-> **Corte del 2026-11-25.** Es la **única** lista vigente de lo que espera una
-> decisión tuya; sustituye a la del 24-11. Las puertas completas viven en
+> **Corte del 2026-11-25, conciliado el 2026-12-03.** Es la **única** lista
+> vigente de lo que espera una decisión tuya. Las puertas completas viven en
 > [runbook §4](../deploy/coolify-runbook.md), y qué cambia respecto a la lista
 > anterior está en §8.
 >
@@ -14,6 +14,13 @@
 > enviado lo que no salió (#905, Web `6d4b3387`, §2.10); el inventario de
 > producción está escrito sin crear nada (§5, orden 10). La aceptación del
 > conjunto **sigue pendiente**, y las siete decisiones no cambian.
+>
+> **Conciliado el 2026-12-03.** Esta ficha, el
+> [inventario](inventario-produccion.md) y el [runbook](../deploy/coolify-runbook.md)
+> describen **un solo procedimiento**: el orden es §5, las decisiones son §1 y el
+> inventario dice qué hace falta en cada paso. Las decisiones pasan de **siete a
+> nueve** —capacidad (8) y correo de producción (9)— y ninguna se repite; lo que
+> cambia está en §8.
 
 ## 0 · Los cinco cajones
 
@@ -23,35 +30,51 @@ Nada está en dos a la vez.
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **1 · Corregido y servido en staging**      | los catorce ajustes y la ayuda pública (24-11) · la llave del Diario cuando cambia la cuenta, Terapia sin oferta de demostración, la baja con fecha y cancelación, el cambio de correo retirado, los interruptores sin efecto retirados, la exportación dicha como es, los recursos de ayuda con su fuente, el aviso de crisis que sale primero, la entrada al historial de terapia y la identidad de la pestaña pendiente hasta confirmarse (25-11, §2.9) |
 | **2 · Verificaciones pendientes**           | reversión a una imagen anterior y recuperación completa (§3) · un evento real en Sentry (§2.3) · el **transporte de Eco en el móvil**, antes de distribuir la app (§2.10) · la aceptación estética, que cierra mirar el resultado                                                                                                                                                                                                                          |
-| **3 · Decisiones tuyas**                    | las siete de §1                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **3 · Decisiones tuyas**                    | las nueve de §1                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | **4 · Contenido o documentación que falta** | los datos para los textos públicos (§2.7) · quién responde por las líneas de ayuda (§2.8) · las otras dos obras y el primer audio                                                                                                                                                                                                                                                                                                                          |
 | **5 · Ejecución operativa para producción** | §5. Producción no existe como recurso                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-**Sentry sigue sin activar** y **las compras siguen cerradas**.
+**Sentry sigue sin activar** —y es condición de producción— y **las compras siguen
+cerradas**.
 
 ## 1 · Las decisiones
 
-**Siete necesitan tu intervención.** Las cinco primeras condicionan producción o
-exponer el producto; las dos últimas, el piloto.
+**Nueve necesitan tu intervención, y es la única lista.** Las siete de antes
+conservan su número; la 8 y la 9 salieron al conciliar el inventario de producción
+(2026-12-03). Ninguna está autorizada por estar escrita aquí: una recomendación es
+una propuesta.
 
-| #   | Decisión                                         | Recomendación                                                             | Lo que se ejecuta después                                                 | Condiciona         |
-| --- | ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------ |
-| 1   | **Aceptación estética** del resultado, en curso  | mirar la página y, si te convence, «acepto el conjunto»                   | se cierra la puerta 1                                                     | producción         |
-| 2   | **Ensayo de recuperación (nivel 4)**             | autorizar **hasta US$ 15 en total**, con todo incluido (§2.2)             | una instancia de 24 h, su evidencia y el cierre de los recursos           | producción         |
-| 3   | **Sentry**: dueño y región                       | organización de Syntavera; la región la eliges tú y después no se cambia  | dos proyectos, los DSN y cinco eventos controlados                        | producción         |
-| 4   | **Aviso de respaldo**: destino y alcance         | `soporte@syntavera.dev`, seis avisos, sabiendo que es de todo el servidor | canal en Coolify y prueba de recepción                                    | producción         |
-| 5   | **Quién responde** por los textos y por la ayuda | los datos de §2.7 y una persona que valide los recursos de §2.8           | revisión profesional, páginas públicas y revisión periódica de las líneas | exposición pública |
-| 6   | **Piloto B**                                     | sí: tres personas, de una en una, dos semanas cada una                    | nada hasta la 7                                                           | piloto             |
-| 7   | **Primera persona** y el envío a su dirección    | después de la 6                                                           | los siete pasos de [la incorporación](piloto-b-primera-incorporacion.md)  | piloto             |
+| #   | Qué hay que decidir                                         | Lo que ya existe                                                                                                              | Recomendación                                                                                                                                                                      | Qué permite hacer                                                             | Afecta                                   |
+| --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
+| 1   | **Aceptación estética** del resultado                       | revisión **en curso**: dos ajustes pedidos el 30-11 y servidos (#902). No hay «acepto el conjunto»                            | mirar la página y, si te convence, «acepto el conjunto»                                                                                                                            | cerrar la puerta 1                                                            | producción                               |
+| 2   | **Ensayo de recuperación (nivel 4)** — gasto **temporal**   | ninguna autorización; la cifra es una propuesta (§2.2)                                                                        | autorizar **hasta US$ 15 en total**, todo incluido                                                                                                                                 | una instancia de 24 h, su evidencia y el cierre; cierra la puerta 7           | producción                               |
+| 3   | **Sentry**: la región                                       | preparado y servido sin DSN (#881, #890). **Es condición de producción**: no consta ninguna decisión que lo vuelva opcional   | organización de Syntavera, región **Unión Europea**: el evento ya sale sin datos personales y así queda bajo el régimen más estricto. No se cambia después                         | dos proyectos, los DSN y cinco eventos controlados (§5, orden 4)              | producción                               |
+| 4   | **Aviso de respaldo**: destino y alcance                    | ninguna autorización; propuesta en §2.4                                                                                       | `soporte@syntavera.dev`, seis avisos, sabiendo que es de todo el servidor                                                                                                          | canal en Coolify y prueba de recepción                                        | producción, y staging con él             |
+| 5   | **Quién responde** por los textos públicos y por la ayuda   | borradores de privacidad, términos y contacto en Notion, **sin publicar**; recursos de ayuda con su fuente (§2.7, §2.8)       | los datos de §2.7 y una persona que valide los recursos de §2.8                                                                                                                    | revisión profesional y páginas públicas; sin esto **no hay corte** (§5, 13)   | el **corte de producción** y la apertura |
+| 6   | **Piloto B**                                                | propuesta completa en [piloto §8](../product/piloto-minimo.md)                                                                | sí: tres personas, de una en una, dos semanas cada una                                                                                                                             | nada hasta la 7                                                               | piloto                                   |
+| 7   | **Primera persona** y el envío a su dirección               | ninguna; no se deduce de la 6                                                                                                 | después de la 6                                                                                                                                                                    | los siete pasos de [la incorporación](piloto-b-primera-incorporacion.md)      | piloto                                   |
+| 8   | **Capacidad para producción** — gasto **recurrente**        | §4 la pedía «antes de los recursos» sin cifra ni propuesta; ninguna autorización                                              | **un servidor aparte para producción**, del tamaño del actual (VPS-3: 6 vCore, 12 GB, 100 GB), «desde US$ 12,32/mes» en la lista de OVH; el precio final lo dice el pedido (§2.11) | crear los cinco recursos de producción (§5, orden 9)                          | producción                               |
+| 9   | **Correo de producción**: a quién se escribe desde el corte | **ninguna decisión tuya.** La regla del código (#862) y una frase de esta ficha (#876) lo daban por elegido; lo corrige §2.12 | canario con la bandeja de QA hasta validar; **en el corte**, escribir a cada cuenta (`EMAIL_ALLOWLIST` ausente) para que verificar y recuperar la contraseña funcionen             | arrancar el worker con correo y, en el corte, que el correo llegue a la gente | el **corte de producción**               |
+
+**No son decisiones, y son trabajo mío** —con el insumo que se dice, cuando toque—:
+Stripe en **modo prueba** mientras las compras estén cerradas (tu sesión de Stripe para
+la clave restringida); el modo guiado, Círculos, el narrador y las resonancias **como
+hoy los ve quien no está en el padrón**, es decir cerrados; sembrar el catálogo y los
+capítulos sin las cuentas de staging; las claves de producción del modelo, los
+embeddings, la transcripción y Resend (tu sesión en cada proveedor); y el registro de
+`api.feelverse.app` en el corte (tu sesión de Cloudflare). Abrir cualquiera de esas
+funciones, o publicar en producción las microguías, conserva su propia decisión.
 
 **No esperan por ti para avanzar**, y por eso no se numeran: el alcance de salida
 (las **tres obras** siguen siendo el vigente; salir por etapas es una propuesta,
 §2.6), el vínculo del Dúo, los precios y el material de las otras dos obras y del
-audio. Se deciden cuando quieras moverlos.
+audio. Se deciden cuando quieras moverlos. **El transporte de Eco en el móvil** se
+queda en su frente, antes de distribuir la app (§2.10).
 
 Las autorías, la sinopsis de _EEC_, la nota de C01, la publicación de las cinco
 microguías, las diez decisiones visuales y **la retirada de Terapia** están
-decididas y no se preguntan otra vez. **B cuenta una sola vez**, en las filas 6 y 7. El acceso con Google queda fuera de la primera versión sin que haya que decidir
+decididas y no se preguntan otra vez. **B cuenta una sola vez**, en las filas 6 y 7.
+El acceso con Google queda fuera de la primera versión sin que haya que decidir
 nada.
 
 ## 2 · Cada una, con lo que hace falta para decidir
@@ -156,7 +179,7 @@ servidor vivo. OVH no ofrece tope duro: alerta en US$ 5 y lecturas a las 4, 12,
 5. Leer el consumo final y borrar el proyecto.
 6. Revisar la factura del mes siguiente.
 
-### 2.3 · Sentry: preparado, sin activar
+### 2.3 · Sentry: preparado, sin activar — y condición de producción
 
 **Qué sale y qué no.** El evento se **reconstruye** desde una lista cerrada, y hay
 una segunda puerta en el transporte que sólo deja pasar errores. Sin trazas, sin
@@ -261,8 +284,9 @@ con cada afirmación atada a su fichero, en Notion (privado, hijos de FV-47). **
 se publican**: son para tu revisión y, después, la de un profesional. No llevan
 identidad, correos, plazos ni garantías inventados: los huecos van numerados.
 
-**Tienen que estar resueltos antes de exponer públicamente el producto**, o debe
-existir una restricción real de acceso mientras se prepara.
+**Tienen que estar resueltos antes del corte de producción** (§5, orden 13), o debe
+existir una restricción real de acceso mientras se preparan. Sin una de las dos no
+hay corte.
 
 | Lo que falta de ti                                                                                                   |
 | -------------------------------------------------------------------------------------------------------------------- |
@@ -366,6 +390,59 @@ chat de Eco (02-12), se conserva tachado con su resultado.
 | El acceso ya emitido vive hasta 15 minutos después de salir                                                                                                                                                                                                 | quien tenga ese token en la mano                                                                                                                                | decidir si salir revoca también el de acceso                                                                                       |
 | Eco gratuito (10 al día) da más que Pro (200 por periodo)                                                                                                                                                                                                   | la oferta                                                                                                                                                       | resolverlo al fijar precios                                                                                                        |
 
+### 2.11 · Capacidad para producción — decisión 8
+
+Gasto **recurrente**, separado del ensayo de la decisión 2, que es temporal y se
+cierra en un día.
+
+**Lo medido el 03-12** (detalle en [el inventario §7](inventario-produccion.md)):
+el disco tiene 60 de 96 GB ocupados (63 %) diecisiete horas después de la limpieza;
+cada imagen de FeelVerse ocupa **2,3–2,8 GB propios**, porque dos construcciones sólo
+comparten 150 MB; y una construcción sube el disco **12 GB** en el peor caso medido
+(23 GB dos seguidas).
+
+**Lo calculado con esas medidas, no observado:** producción en este mismo disco
+empezaría en ~71 %, pasaría de 83 % a 95 % al construir, y con sus candidatas de
+reversión el suelo quedaría en ~89 %, donde **ninguna construcción cabe**. Staging
+ya vive con dos despliegues por día como máximo por la misma razón (§4).
+
+| Opción                                                                                | Precio de lista de OVH                                  | A favor                                                                                                                                              | En contra                                                                                                                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Servidor aparte para producción** (VPS-3: 6 vCore, 12 GB, 100 GB) — **recomendada** | «desde US$ 12,32/mes»                                   | producción no comparte disco ni ventana de construcción con staging ni con los otros seis proyectos; perder un servidor no se lleva los dos entornos | un servidor más que vigilar; Coolify lo gobierna desde el actual, así que si cae el actual, producción sigue sirviendo pero no se despliega |
+| Subir el servidor actual (VPS-4: 8 vCore, 24 GB, 200 GB)                              | «desde US$ 23,37/mes» en total, unos US$ 11 más que hoy | un solo servidor; el cambio, según OVH, sin migrar datos                                                                                             | producción y staging siguen en la misma caja y el mismo disco                                                                               |
+
+Los precios son el «desde» de la página pública de OVH, leídos el 03-12: **no
+dicen plazo, ni impuestos, ni alta**, y el importe que se paga es el del pedido. Que
+el servidor actual sea un VPS-3 se deduce de sus medidas (6 núcleos, 11,7 GB, 96 GB),
+no de la factura.
+
+**Lo mínimo que hace falta de ti:** «sí» a una opción y tu sesión de OVH para el
+pedido; el pago es tuyo. No se contrata nada sin eso.
+
+### 2.12 · Correo de producción — decisión 9
+
+**No había decisión.** Esta ficha decía, en su orden 10, «`EMAIL_ALLOWLIST` ausente
+… a propósito», y el runbook, que «abre a tus usuarios, que es lo correcto allí».
+Las dos frases venían del **diseño del código** (#862: sin lista, producción escribe a
+sus usuarios) y no de una autorización tuya: buscada en el repositorio, en las
+bitácoras y en FV-47, **no consta ninguna**. Las autorizaciones de correo que sí
+constan son de staging —la bandeja de QA y, para el piloto, una persona a la vez— y
+**no se heredan**.
+
+**Postura provisional, que no autoriza a nadie:** los recursos de producción se crean
+con `EMAIL_ALLOWLIST` = la bandeja de QA que ya está autorizada. Así se puede validar
+el recorrido de verificación y recuperación (§5, orden 12) sin escribir a ningún
+tercero, y el digest semanal del worker no sale a nadie más.
+
+**Lo que se decide** es el paso siguiente, y conviene decidirlo **antes del corte**:
+con la lista puesta, quien se registre en producción **no recibe** el enlace de
+verificación ni el de recuperar su contraseña, y su Diario cifrado depende de esa
+contraseña. Por eso la recomendación es retirar la lista **en el corte**, junto con
+los textos públicos que dicen qué correos se envían.
+
+**Lo mínimo que hace falta de ti:** el sí a «en el corte, producción escribe a cada
+cuenta». Hasta entonces, nada sale fuera de la bandeja de QA.
+
 ## 3 · Tres resultados distintos, y sólo uno está hecho
 
 | Resultado                                         | Estado                                                                                                                                                                                                                                                       |
@@ -404,32 +481,32 @@ sitio, así que lo razonable es que la caché se recorta sola al crecer; no enco
 un registro que lo diga, y no cuento con ello para planificar. El archivo de recuperación, su suma y
 los otros seis proyectos, intactos: 43 contenedores antes y después.
 
-| Intervención                                                                                                                  | Qué consigue                  | Impacto                                                      | ¿Hace falta tu sí?                                        |
-| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------ | --------------------------------------------------------- |
-| **Ninguna:** desplegar después de las 05:00 UTC, dos por día y un tercero sólo si se mide antes (dos costaron 23 GB el 25-11) | margen de sobra en staging    | ninguno                                                      | no; es lo que se hace                                     |
-| Limitar el tamaño de la caché de construcción de Coolify                                                                      | evita el pico de 17 GB        | es del servidor entero: construcciones más lentas para todos | **sí**, y no es urgente                                   |
-| Ampliar el disco o separar el servidor antes de producción                                                                    | que quepan cinco recursos más | gasto recurrente                                             | **sí**, antes de los recursos de producción (§5, orden 8) |
+| Intervención                                                                                                                  | Qué consigue                  | Impacto                                                      | ¿Hace falta tu sí?                                  |
+| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
+| **Ninguna:** desplegar después de las 05:00 UTC, dos por día y un tercero sólo si se mide antes (dos costaron 23 GB el 25-11) | margen de sobra en staging    | ninguno                                                      | no; es lo que se hace                               |
+| Limitar el tamaño de la caché de construcción de Coolify                                                                      | evita el pico de 17 GB        | es del servidor entero: construcciones más lentas para todos | **sí**, y no es urgente                             |
+| Ampliar el disco o separar el servidor antes de producción                                                                    | que quepan cinco recursos más | gasto recurrente                                             | **sí**: es la decisión 8, con su propuesta en §2.11 |
 
 ## 5 · El orden hacia producción
 
-| Orden | Qué                                                                                                                                                                                                 | Depende de       | Estado                                                                                                                                            |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Los catorce ajustes, la ayuda pública y lo de §2.9                                                                                                                                                  | —                | ✅ servidos                                                                                                                                       |
-| 2     | Preparación segura de Sentry                                                                                                                                                                        | —                | ✅ servida, sin DSN                                                                                                                               |
-| 3     | Aceptación estética del resultado                                                                                                                                                                   | decisión 1       | pendiente                                                                                                                                         |
-| 4     | Activar Sentry y sus cinco eventos                                                                                                                                                                  | decisión 3       | preparado                                                                                                                                         |
-| 5     | Canal de avisos y su recepción                                                                                                                                                                      | decisión 4       | sin empezar                                                                                                                                       |
-| 6     | Ensayo de recuperación, evidencia y cierre                                                                                                                                                          | decisión 2       | preparado                                                                                                                                         |
-| 7     | Piloto B, en paralelo: no bloquea ni es bloqueado por producción                                                                                                                                    | decisiones 6 y 7 | preparado                                                                                                                                         |
-| 8     | Margen del servidor (§4) y una ventana para los parches y el reinicio pendiente                                                                                                                     | 3–6              | hoy no caben cinco recursos con holgura                                                                                                           |
-| 9     | Recursos **separados**: PostgreSQL por digest, Redis, API, worker y Web; bucket propio; respaldo y retención por decidir                                                                            | 3–6 y 8          | no existen                                                                                                                                        |
-| 10    | Entorno de producción: 28 valores de arranque, 7 de recorrido y los de construcción de Web, con secretos nuevos y `PSICO_ENV=production`. `EMAIL_ALLOWLIST` ausente y compras cerradas, a propósito | 9                | inventario escrito el 02-12: [inventario-produccion.md](inventario-produccion.md), con nueve decisiones que lo condicionan; ningún recurso creado |
-| 11    | Despliegue de uno en uno, migraciones y contenido                                                                                                                                                   | 10               | procedimiento escrito, nunca ejecutado                                                                                                            |
-| 12    | Validación: `ready` con listas vacías, el recorrido de §2.6 del runbook y respaldo con restauración                                                                                                 | 11               | —                                                                                                                                                 |
-| 13    | **Textos públicos resueltos, o una restricción real de acceso**                                                                                                                                     | decisión 5       | borradores listos                                                                                                                                 |
-| 14    | Corte: `feelverse.app`, `www` y `api.feelverse.app`, certificado, prototipos en 404 y webhooks                                                                                                      | 12 y 13          | el DNS de `api.feelverse.app` no consta                                                                                                           |
-| 15    | Siete días de vigilancia                                                                                                                                                                            | 14               | —                                                                                                                                                 |
-| 16    | Apertura pública                                                                                                                                                                                    | 15 y decisión 5  | —                                                                                                                                                 |
+| Orden | Qué                                                                                                                                                                                                                                             | Depende de          | Estado                                                                                               |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1     | Los catorce ajustes, la ayuda pública y lo de §2.9                                                                                                                                                                                              | —                   | ✅ servidos                                                                                          |
+| 2     | Preparación segura de Sentry                                                                                                                                                                                                                    | —                   | ✅ servida, sin DSN                                                                                  |
+| 3     | Aceptación estética del resultado                                                                                                                                                                                                               | decisión 1          | pendiente                                                                                            |
+| 4     | **Activar Sentry**: en staging ahora y, al crear producción, en sus tres recursos con cinco eventos controlados. Es **condición**, no opción                                                                                                    | decisión 3          | preparado                                                                                            |
+| 5     | Canal de avisos y su recepción                                                                                                                                                                                                                  | decisión 4          | sin empezar                                                                                          |
+| 6     | Ensayo de recuperación, evidencia y cierre                                                                                                                                                                                                      | decisión 2          | preparado                                                                                            |
+| 7     | Piloto B, en paralelo: no bloquea ni es bloqueado por producción                                                                                                                                                                                | decisiones 6 y 7    | preparado                                                                                            |
+| 8     | Capacidad (§2.11), métricas del servidor y una ventana para los parches y el reinicio pendiente                                                                                                                                                 | 3–6 y decisión 8    | hoy no caben cinco recursos con holgura: medido el 03-12                                             |
+| 9     | Recursos **separados**: PostgreSQL por digest, Redis, API, worker y Web; bucket propio; respaldo y retención por decidir                                                                                                                        | 3–6 y 8             | no existen                                                                                           |
+| 10    | Entorno de producción: 28 valores de arranque, 7 de recorrido y los de construcción de Web, con secretos nuevos y `PSICO_ENV=production`. Compras cerradas; `EMAIL_ALLOWLIST` con la bandeja de QA como **canario** hasta la decisión 9 (§2.12) | 9                   | [inventario](inventario-produccion.md) escrito el 02-12 y conciliado el 03-12; ningún recurso creado |
+| 11    | Despliegue de uno en uno, migraciones y contenido                                                                                                                                                                                               | 10                  | procedimiento escrito, nunca ejecutado                                                               |
+| 12    | Validación: `ready` con listas vacías, el recorrido de §2.6 del runbook y respaldo con restauración                                                                                                                                             | 11                  | —                                                                                                    |
+| 13    | **Textos públicos resueltos, o una restricción real de acceso**                                                                                                                                                                                 | decisión 5          | borradores listos                                                                                    |
+| 14    | Corte: `feelverse.app`, `www` y `api.feelverse.app`, certificado, prototipos en 404 y el webhook de Stripe; el correo pasa del canario a cada cuenta                                                                                            | 12, 13 y decisión 9 | el DNS de `api.feelverse.app` no consta                                                              |
+| 15    | Siete días de vigilancia                                                                                                                                                                                                                        | 14                  | —                                                                                                    |
+| 16    | Apertura pública                                                                                                                                                                                                                                | 15 y decisión 5     | —                                                                                                    |
 
 **Producción no está preparada** por tener staging sano ni por recibir la
 aceptación estética.
@@ -444,6 +521,8 @@ aceptación estética.
 | Avisos         | el sí al destino y al alcance, y pegar una clave                          |
 | Quién responde | los datos de §2.7 y el nombre de quien valide las líneas                  |
 | Piloto         | el sí a B y, por separado, la dirección de la primera persona             |
+| Capacidad      | el sí a una opción de §2.11 y tu sesión de OVH para el pedido             |
+| Correo         | el sí a «en el corte, producción escribe a cada cuenta»                   |
 
 Lo demás **no espera por ti**: el sí o no al Dúo, salir por etapas, los precios y el
 material se hablan cuando existan o cuando quieras moverlos.
@@ -454,7 +533,22 @@ No contrata nada, no activa el canal de avisos ni Sentry, no abre B ni cobros, n
 invita a nadie, no publica contenido editorial y no declara ninguna condición
 cerrada que no lo esté.
 
-## 8 · Antecedente: qué cambia respecto al 24-11
+## 8 · Qué cambia el 2026-12-03
+
+- **Siete decisiones pasan a nueve, sin repetir ninguna.** Se añaden la **capacidad**
+  (8), gasto recurrente que §4 pedía sin cifra, y el **correo de producción** (9),
+  que esta ficha daba por elegido sin que constara una decisión.
+- **Sentry es condición de producción**, como decía esta ficha; el inventario lo
+  trataba como opcional y queda corregido. No consta ninguna decisión que lo cambie.
+- **Los textos públicos** están ahora también en la secuencia del inventario, antes
+  del corte, y la decisión 5 dice que condiciona el corte, no sólo la apertura.
+- **Cuatro filas del inventario no eran decisiones**: pagos (modo prueba con las
+  compras cerradas), modo guiado y Círculos, narrador y resonancias (como hoy fuera
+  del padrón) y el contenido sembrado. Quedan como trabajo mío.
+- El ensayo de nivel 4 (gasto temporal) y la capacidad (gasto recurrente) se piden
+  por separado.
+
+## 9 · Antecedente: qué cambia respecto al 24-11
 
 - **Trece filas pasan a siete.** Terapia deja de ser una decisión: está cerrada.
   Alcance, Dúo, materiales y precios no esperan por ti para avanzar.
@@ -465,7 +559,7 @@ cerrada que no lo esté.
 - Los eventos de Sentry son **cinco**, no cuatro, y la cifra del servidor de Web de
   la ficha anterior no tenía respaldo (§2.3).
 
-## 9 · Antecedente: qué cambió el 24-11 respecto al 23-11
+## 10 · Antecedente: qué cambió el 24-11 respecto al 23-11
 
 - Los trece ajustes y Mi plan pasan de «recomendados» a servidos; la aceptación
   sigue pendiente.

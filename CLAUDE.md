@@ -4758,7 +4758,75 @@ con nueve decisiones que lo condicionan.
 
 ---
 
-### 🧭 Trabajo vigente — corte del 2026-11-25
+### Sesión — 2026-12-03 ✅ COMPLETADA — Eco distingue un rechazo de un resultado desconocido, y un solo procedimiento hacia producción
+
+**PR:** [#908](https://github.com/georgenton/psico-platform/pull/908), squash `8f4470e0` sobre el HEAD revisado `bdff14e2` (14 de 15 en verde al integrar; el Build del disparador `push` seguía en curso y terminó después —ver abajo—) · la documentación va en su propio PR, sin despliegue
+**Servido:** **sólo la Web**, en `8f4470e0` (sana a las 23:11:45 UTC, leído del contenedor). La API sigue en `eabe123a` y el worker en `31c843f4`: lo de la API son pruebas, no comportamiento. Antes de construir: disco al 63 %, ninguna construcción en curso, respaldo del 02-12 correcto y cuatro imágenes de Web para revertir; tras la construcción, 76 %
+**Sobre lo servido:** **13 de 13** con la cuenta sintética. Guardado y cortado (camino de crisis, que guarda y emite `done` sin llamar al modelo; el navegador no recibió nada): «No pudimos confirmar el resultado», texto y ayuda conservados, ningún reenvío, y la revisión lo encontró y vació la caja. No llegado: «todavía no aparece» tras el margen, con el texto en la caja
+**Tests (CI de `bdff14e2`):** API 5131 / 91 saltadas · PostgreSQL 1477 / 5, con las 6 del caso · Web 3267 (102 en `dashboard/eco`) · api-client 85 · crypto 34 · móvil 365
+**Mutación:** 15 de 15 muertas, en dos tandas
+
+**El caso.** El servidor guarda el mensaje de la persona en el paso 4 de
+`EcoService.runSendMessageInner` y el primer marco sale después, con el primer
+`delta`. Si la conexión termina en ese hueco, el navegador no recibe nada
+legible y el mensaje ya está en la base. El chat decía «No pudimos enviar tu
+mensaje. Inténtalo de nuevo»: un reenvío creaba **otro** mensaje y gastaba otra
+unidad de cuota. Lo mismo con un `error` de los embeddings o del modelo, que
+llega **después** de guardar. Parte de esa frase ya existía para una red caída;
+#905 la extendió al cierre sin marcos. No es una regresión del detector de
+crisis ni del cifrado.
+
+**Reproducido cruzando la escritura, no simulando una lista vacía**
+(`apps/api/src/eco/eco-send-outcome.pg-spec.ts`): aplicación real y
+PostgreSQL, embeddings retenidos, el modelo sin poder llamarse, y un proxy que
+corta en cuanto la fila existe. En ese instante la API **no había emitido ningún
+marco** —se mide lo que el proxy recibió de ella—; la base tiene el mensaje,
+sólo cifrado y con ese sobre; la cuota ya lo cuenta (`quotaRemaining: 9`), y la
+revisión por la API real lo encuentra. **Control contrario**, sin ninguna fila:
+cuota agotada, hilo ajeno y validación siguen siendo rechazos.
+
+**Tres resultados y nada más** (`resultadoDelEnvioEco`, en `@psico/types`):
+**confirmado** con `done`; **rechazado** con un 4xx o una negativa que consta
+como anterior a guardar; **incierto** en todo lo demás. El incierto conserva el
+texto, **no reenvía solo** y ofrece «Revisar la conversación», que la lee de
+verdad buscando el sobre cifrado exacto (cifrado **y** nonce). «No aparece»
+sólo se dice con la conversación leída **entera** y pasado el margen en que el
+servidor aún puede escribir (hasta 4 s en crisis), y dice «todavía». Una lectura
+fallida o a medias no prueba ausencia. El marco de error de **texto** que Nest
+escribe antes del controlador se nombra en el cliente
+(`ECO_PETICION_RECHAZADA`) y cuenta como rechazo.
+
+**La revisión independiente encontró dos carreras**, corregidas en el mismo PR:
+el resultado se pintaba en otro hilo, y «no aparece» llegaba antes de que el
+servidor terminara.
+
+**Lo que queda fuera, dicho:** el camino de crisis sin `done` sigue como estaba
+—cambiarlo afecta a quien pide ayuda y es una decisión aparte—, y la paginación
+del historial de Eco empieza por los más antiguos (defecto previo, en una tarea
+aparte; la revisión lee hacia adelante y no le afecta).
+
+**Un fallo de procedimiento mío, dicho.** Integré con **14 de 15** comprobaciones
+terminadas: el Build del disparador `push` arranca al acabar su Test y yo miré
+la lista antes de que apareciera. Su gemelo del disparador `pull_request`, sobre
+el mismo HEAD, ya había pasado, y el `push` terminó **en verde** a las 23:04:34 UTC. No se revierte,
+pero es la misma lección de #805: se espera a que **todas** las comprobaciones
+del HEAD final hayan terminado, contando las que aún no han empezado. La Web se
+desplegó después de ese resultado, no antes.
+
+**Y un solo procedimiento hacia producción.** La ficha, el inventario y el
+runbook describían tres listas que no coincidían. Ahora el orden es la ficha §5,
+las decisiones son su §1 y el inventario dice qué hace falta en cada paso.
+**Sentry** es condición de producción en los tres (el inventario lo trataba como
+opcional). Los **textos públicos** entran en la secuencia, **antes** del corte.
+El **correo de producción** no tenía decisión del propietario aunque dos frases
+lo daban por elegido: pasa a la decisión 9, con postura provisional de canario
+(la bandeja de QA). Y la **capacidad** se midió en vez de suponerla: hoy no
+caben cinco recursos más con holgura, y es la decisión 8, gasto recurrente,
+separada del ensayo de nivel 4, que es temporal.
+
+---
+
+### 🧭 Trabajo vigente — corte del 2026-12-03
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo
 de arriba —incluidas las listas de «backlog aprobado» y los «siguientes pasos»
@@ -4766,7 +4834,28 @@ de cada bitácora de sesión— es **antecedente fechado**: explica cómo se lle
 aquí, no lo que toca hacer. Si una instrucción antigua contradice esta
 sección, manda esta sección.
 
-#### El corte — 2026-11-25, siete decisiones y lo demás en su cajón
+#### El corte — 2026-12-03, nueve decisiones y un solo procedimiento
+
+|                      |                                                                                                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Qué se decide**    | **[la ficha](docs/operations/tramo-a-produccion.md) §1** — la **única** lista: **nueve** decisiones, cada una con su recomendación. Lo demás es trabajo mío, verificación o material (§0)                                        |
+| Servido              | API en **`eabe123a`**, Web en **`8f4470e0`** (03-12, #908: Eco distingue un rechazo de un resultado desconocido), worker en **`31c843f4`**, leído del contenedor · compras y terapia cerradas, padrón y destinatarios sin cambio |
+| Procedimiento        | **uno**: el orden es la ficha §5, las decisiones su §1, y el [inventario](docs/operations/inventario-produccion.md) dice qué hace falta en cada paso. El [runbook](docs/deploy/coolify-runbook.md) remite a los dos              |
+| Aceptación estética  | ⬜ tuya, **en curso** (decisión 1). [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y los dos ajustes del 30-11                                               |
+| Nivel 4              | ⬜ gasto **temporal** (decisión 2): propuesta **hasta US$ 15 en total**, no autorizada                                                                                                                                           |
+| Sentry               | ⬜ **condición de producción** (decisión 3): preparado sin DSN; falta la región                                                                                                                                                  |
+| Textos y ayuda       | ⬜ condicionan **el corte**, no sólo la apertura (decisión 5): borradores en Notion, sin publicar                                                                                                                                |
+| Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                               |
+| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, hoy no caben cinco recursos más con holgura                                                                                                                               |
+| Correo de producción | ⬜ **sin decisión tuya** (decisión 9): canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                                   |
+| Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                               |
+| Producción           | **No existe como recurso** y no está preparada                                                                                                                                                                                   |
+
+> **Lo que esta tanda NO hace.** No contrata, no activa avisos ni Sentry, no abre
+> B ni cobros, no invita, no publica contenido editorial y no declara producción.
+> El alcance vigente son las **tres obras**. OVH con Coolify, y sólo ahí.
+
+#### Antecedente — 2026-11-25, siete decisiones y lo demás en su cajón
 
 |                     |                                                                                                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

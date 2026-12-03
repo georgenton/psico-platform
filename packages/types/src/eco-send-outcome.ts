@@ -26,14 +26,34 @@
  */
 
 /**
- * Negativas que el servidor emite ANTES de escribir el mensaje: la cuota se
- * comprueba en el paso 2 y la pertenencia del hilo en el 3; el mensaje se guarda
- * en el 4. Un código que no esté aquí no acredita nada.
+ * El código con el que el cliente nombra un marco `error` de TEXTO plano. Ese
+ * marco no lo escribe `EcoService` —que sólo emite JSON—: lo escribe Nest cuando
+ * algo falla antes de que el controlador empiece (la validación, por ejemplo),
+ * y entonces no se ha guardado nada. Llega con estado 200 porque las cabeceras
+ * del flujo ya salieron.
+ */
+export const ECO_PETICION_RECHAZADA = "ECO_REQUEST_REJECTED";
+
+/**
+ * Negativas que constan como anteriores a guardar el mensaje: la cuota se
+ * comprueba en el paso 2, la pertenencia del hilo en el 3 y el mensaje se guarda
+ * en el 4; la validación, antes del controlador. Un código que no esté aquí no
+ * acredita nada.
  */
 export const ECO_RECHAZOS_ANTES_DE_GUARDAR: readonly string[] = [
   "ECO_QUOTA_EXCEEDED",
   "ECO_THREAD_NOT_FOUND",
+  ECO_PETICION_RECHAZADA,
 ];
+
+/**
+ * Cuánto se espera, desde que terminó el intento, antes de que una revisión
+ * pueda decir que el mensaje no aparece. El servidor sigue trabajando aunque el
+ * navegador se haya ido: en el camino de crisis espera hasta 1 s al país y
+ * hasta 3 s a guardar. Antes de este margen, leer la conversación entera aún no
+ * dice nada.
+ */
+export const ECO_MARGEN_DE_REVISION_MS = 5_000;
 
 export type ResultadoDelEnvioEco = "confirmado" | "rechazado" | "incierto";
 
@@ -110,6 +130,13 @@ export function buscarEnvioEco(
   return lecturaCompleta ? "ausente" : "incompleto";
 }
 
+/**
+ * Lo que se dice cuando la conversación es más larga de lo que una revisión lee
+ * de una vez. Repetirla no ayudaría, así que no se ofrece.
+ */
+export const ECO_REVISION_DEMASIADO_LARGA =
+  "Esta conversación es demasiado larga para revisarla desde aquí, y eso no confirma que tu mensaje no esté. Recarga la página antes de volver a enviarlo.";
+
 /** Lo que se dice después de revisar la conversación. */
 export const ECO_REVISION_DEL_ENVIO: Readonly<
   Record<HallazgoDelEnvioEco, string>
@@ -117,7 +144,7 @@ export const ECO_REVISION_DEL_ENVIO: Readonly<
   encontrado:
     "Tu mensaje sí llegó: ya está en la conversación. No hace falta volver a enviarlo.",
   ausente:
-    "Tu mensaje no aparece en la conversación. Si quieres, puedes volver a enviarlo.",
+    "Tu mensaje todavía no aparece en la conversación. Puedes revisarla otra vez en un momento, o volver a enviarlo.",
   incompleto:
     "No pudimos revisar toda la conversación ahora, y eso no confirma que tu mensaje no esté. Inténtalo de nuevo en unos segundos antes de reenviarlo.",
 };

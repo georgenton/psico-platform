@@ -5,6 +5,7 @@ import type { EcoMessage, EcoPersona } from "@psico/types";
 import {
   ECO_ENVIO_INCIERTO,
   ECO_REVISION_DEL_ENVIO,
+  ECO_REVISION_DEMASIADO_LARGA,
   buscarEnvioEco,
   resultadoDelEnvioEco,
 } from "@psico/types";
@@ -45,25 +46,33 @@ const json = (cuerpo: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
-const flujo = (frames: string[], terminar: "cierra" | "cae" = "cierra") =>
-  new Response(
+// Los marcos salen primero; si `terminar` es «cae», la lectura SIGUIENTE falla.
+// (Un `error()` dentro de `start` vaciaría la cola y los marcos no llegarían.)
+const flujo = (frames: string[], terminar: "cierra" | "cae" = "cierra") => {
+  let entregado = false;
+  return new Response(
     new ReadableStream<Uint8Array>({
-      start(c) {
-        const enc = new TextEncoder();
-        for (const f of frames) c.enqueue(enc.encode(f));
-        if (terminar === "cierra") c.close();
-        else c.error(new TypeError("network error"));
+      pull(c) {
+        if (!entregado) {
+          entregado = true;
+          const enc = new TextEncoder();
+          for (const f of frames) c.enqueue(enc.encode(f));
+          if (terminar === "cierra") c.close();
+          return;
+        }
+        c.error(new TypeError("network error"));
       },
     }),
     { status: 200, headers: { "content-type": "text/event-stream" } },
   );
+};
 
 const marco = (cuerpo: unknown) => `id: 1\ndata: ${JSON.stringify(cuerpo)}\n\n`;
 
 /** Lo que responde POST /api/eco/messages, una vez por envío. */
 let envio: () => Response;
 /** Lo que responde cada GET de la conversación, en orden. */
-let paginas: Array<() => Response>;
+let paginas: Array<() => Response | Promise<Response>>;
 const enviados: Array<{ textCiphertext: string; textNonce: string }> = [];
 const leidas: string[] = [];
 
@@ -94,6 +103,9 @@ beforeEach(() => {
       enviados.push(JSON.parse(String(init?.body)));
       return envio();
     }
+    if (u.startsWith("http://api.test/api/eco/threads/t2")) {
+      return json({ messages: [], hasMore: false });
+    }
     if (u.startsWith("http://api.test/api/eco/threads/t1")) {
       leidas.push(u);
       // La carga inicial de la conversación: vacía.
@@ -106,17 +118,23 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function montar() {
-  return render(
+function chat(threadId: string, margen: number) {
+  return (
     <ChatArea
-      threadId="t1"
+      threadId={threadId}
       caps={PERSONA}
       apiBase="http://api.test/api"
       token={VIVO}
       ecoKey={CLAVE}
       onMessageSent={() => {}}
-    />,
+      margenDeRevisionMs={margen}
+    />
   );
+}
+
+/** Sin margen: la espera de la revisión se prueba aparte. */
+function montar(margen = 0) {
+  return render(chat("t1", margen));
 }
 
 async function enviar(texto = "hola eco") {
@@ -167,7 +185,7 @@ describe("ChatArea · el servidor guardó y el flujo se cerró sin marcos", () =
     expect(enviados).toHaveLength(1);
   });
 
-  it("si la conversación entera no lo tiene, lo dice, y sólo entonces", async () => {
+  it("si la conversación entera no lo tiene, dice «todavía», y deja revisar otra vez", async () => {
     montar();
     await enviar();
     await screen.findByRole("alert");
@@ -176,6 +194,98 @@ describe("ChatArea · el servidor guardó y el flujo se cerró sin marcos", () =
     expect(await screen.findByRole("status")).toHaveTextContent(
       ECO_REVISION_DEL_ENVIO.ausente,
     );
+    // El servidor pudo escribir después: se puede volver a mirar.
+    paginas = [
+      () => json({ messages: [usuario("m-1", enviados[0]!)], hasMore: false }),
+    ];
+    await revisar();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        ECO_REVISION_DEL_ENVIO.encontrado,
+      ),
+    );
+  });
+
+  it("cuando lo encuentra, el texto intacto sale de la caja: ya no hay que reenviarlo", async () => {
+    montar();
+    await enviar();
+    await screen.findByRole("alert");
+    paginas = [
+      () => json({ messages: [usuario("m-1", enviados[0]!)], hasMore: false }),
+    ];
+    await revisar();
+    await screen.findByRole("status");
+    expect(screen.getByRole("textbox")).toHaveValue("");
+  });
+
+  it("no lee antes del margen: el servidor puede seguir escribiendo", async () => {
+    montar(5_000);
+    await enviar();
+    await screen.findByRole("alert");
+    paginas = [() => json({ messages: [], hasMore: false })];
+    await revisar();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(leidas).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /revisando/i })).toBeDisabled();
+  });
+
+  it("página 1 bien y página 2 falla: incompleto, nunca «no aparece»", async () => {
+    montar();
+    await enviar();
+    await screen.findByRole("alert");
+    paginas = [
+      () => json({ messages: [], hasMore: true }),
+      () => json({}, 500),
+    ];
+    await revisar();
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        ECO_REVISION_DEL_ENVIO.incompleto,
+      ),
+    );
+    expect(screen.queryByText(ECO_REVISION_DEL_ENVIO.ausente)).toBeNull();
+  });
+
+  it("una conversación más larga que el tope lo dice, sin prometer un reintento", async () => {
+    montar();
+    await enviar();
+    await screen.findByRole("alert");
+    let n = 0;
+    paginas = Array.from(
+      { length: 25 },
+      () => () =>
+        json({
+          messages: [
+            usuario(`p-${n++}`, { textCiphertext: "x", textNonce: "y" }),
+          ],
+          hasMore: true,
+        }),
+    );
+    await revisar();
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        ECO_REVISION_DEMASIADO_LARGA,
+      ),
+    );
+    expect(leidas).toHaveLength(1 + 20);
+    expect(
+      screen.queryByRole("button", { name: /revisar la conversación/i }),
+    ).toBeNull();
+  });
+
+  it("si cambias de hilo durante la revisión, su resultado no aparece en el otro", async () => {
+    const vista = montar();
+    await enviar();
+    await screen.findByRole("alert");
+    let soltar: (r: Response) => void = () => undefined;
+    paginas = [() => new Promise<Response>((ok) => (soltar = ok))];
+    await revisar();
+    vista.rerender(chat("t2", 0));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    soltar(json({ messages: [usuario("m-1", enviados[0]!)], hasMore: false }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(ECO_REVISION_DEL_ENVIO.encontrado)).toBeNull();
+    expect(screen.getByRole("textbox")).not.toBeDisabled();
   });
 
   it("una lectura que falla NO demuestra que no exista, y se puede repetir", async () => {
@@ -233,7 +343,44 @@ describe("ChatArea · el servidor guardó y el flujo se cerró sin marcos", () =
   });
 });
 
+describe("ChatArea · con el aviso de crisis en pantalla", () => {
+  it("la conexión cae tras el aviso: el aviso sigue, y revisar no lo borra", async () => {
+    const aviso = {
+      text: "Si estás en peligro, llama ahora al 911.",
+      hotline: "911",
+      crisisPath: "/ayuda",
+    };
+    envio = () => flujo([marco({ event: "crisis", data: aviso })], "cae");
+    montar();
+    await enviar("no quiero vivir");
+    await screen.findByRole("alert");
+    // El aviso está dos veces: en el modal y como burbuja de la conversación.
+    const antes = screen.getAllByText(aviso.text).length;
+    expect(antes).toBeGreaterThanOrEqual(2);
+    // El servidor aún no devolvió el aviso guardado: la conversación no lo trae.
+    paginas = [
+      () => json({ messages: [usuario("m-1", enviados[0]!)], hasMore: false }),
+    ];
+    await revisar();
+    await screen.findByRole("status");
+    // Y sigue en la conversación, no sólo en el modal.
+    expect(screen.getAllByText(aviso.text)).toHaveLength(antes);
+  });
+});
+
 describe("ChatArea · los otros cierres", () => {
+  it("un marco de error de TEXTO (la validación, antes del controlador): rechazo", async () => {
+    envio = () => flujo(["event: error\ndata: Bad Request Exception\n\n"]);
+    montar();
+    await enviar();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent(/no pudimos enviar tu mensaje/i);
+    expect(aviso).not.toHaveTextContent(ECO_ENVIO_INCIERTO);
+    expect(
+      screen.queryByRole("button", { name: /revisar la conversación/i }),
+    ).toBeNull();
+  });
+
   it("la conexión cae a mitad de la lectura: incierto, no «no se envió»", async () => {
     envio = () => flujo([], "cae");
     montar();
@@ -318,6 +465,7 @@ describe("las dos reglas, sin pantalla", () => {
     expect(r(null, null, "ECO_QUOTA_EXCEEDED")).toBe("rechazado");
     expect(r(null, null, "ECO_THREAD_NOT_FOUND")).toBe("rechazado");
     expect(r(null, null, "ECO_UNKNOWN")).toBe("incierto");
+    expect(r(null, null, "ECO_REQUEST_REJECTED")).toBe("rechazado");
   });
 
   it("buscarEnvioEco exige cifrado Y nonce, y una lectura entera para decir «ausente»", () => {
@@ -337,5 +485,13 @@ describe("las dos reglas, sin pantalla", () => {
       ),
     ).toBe("ausente");
     expect(buscarEnvioEco([], enviado, false)).toBe("incompleto");
+    // El mismo nonce con otro cifrado no es ESTE envío.
+    expect(
+      buscarEnvioEco(
+        [{ textCiphertext: "c2", textNonce: "n1" }],
+        enviado,
+        true,
+      ),
+    ).toBe("ausente");
   });
 });

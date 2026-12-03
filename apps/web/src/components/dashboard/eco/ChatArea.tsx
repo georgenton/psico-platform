@@ -12,9 +12,11 @@ import type {
 } from "@psico/types";
 import {
   ECO_ENVIO_INCIERTO,
+  ECO_MARGEN_DE_REVISION_MS,
   ECO_MAX_CIPHERTEXT_B64,
   ECO_MAX_MESSAGE_CHARS,
   ECO_REVISION_DEL_ENVIO,
+  ECO_REVISION_DEMASIADO_LARGA,
   type EnvioEcoPorConfirmar,
   type HallazgoDelEnvioEco,
   buscarEnvioEco,
@@ -41,12 +43,19 @@ interface FalloDeEnvio {
   texto: string;
   reingresar: boolean;
   /**
-   * Presente cuando el resultado no pudo confirmarse: es el sobre que salió, y
-   * con él se ofrece revisar la conversación ANTES de reenviar.
+   * Presente cuando el resultado no pudo confirmarse: el sobre que salió, el
+   * texto tal como se envió y cuándo terminó el intento. Con eso se ofrece
+   * revisar la conversación ANTES de reenviar.
    */
-  revisar?: EnvioEcoPorConfirmar;
+  revisar?: EnvioPorRevisar;
   /** `estado` cuando lo que se dice no es un fallo (p. ej. «sí llegó»). */
   tono?: "alerta" | "estado";
+}
+
+interface EnvioPorRevisar {
+  sobre: EnvioEcoPorConfirmar;
+  borrador: string;
+  terminoEn: number;
 }
 
 /** Cuántas páginas de 50 se leen como mucho al revisar la conversación. */
@@ -172,6 +181,7 @@ export function ChatArea({
   onComposerSeedConsumed,
   scope,
   tituloComo = "p",
+  margenDeRevisionMs = ECO_MARGEN_DE_REVISION_MS,
 }: {
   threadId: string;
   caps: EcoPersona;
@@ -192,6 +202,8 @@ export function ChatArea({
    * conserva el comportamiento que ya tenía el dock.
    */
   tituloComo?: "p" | "h1";
+  /** Sólo para pruebas: cuánto esperar antes de leer al revisar. */
+  margenDeRevisionMs?: number;
   /**
    * Fase H — reading context for a reader-dock conversation. Scopes the RAG
    * to the book and lets the server offer the chapter's concept as a
@@ -217,6 +229,10 @@ export function ChatArea({
   const [sendError, setSendError] = useState<FalloDeEnvio | null>(null);
   // Mientras se revisa la conversación tras un resultado incierto.
   const [revisando, setRevisando] = useState(false);
+  // El hilo que se está viendo AHORA: una revisión que empezó en otro descarta
+  // su resultado en vez de pintarlo aquí.
+  const hiloActual = useRef(threadId);
+  hiloActual.current = threadId;
   // The token the page rendered with lives fifteen minutes; this hands out one
   // that is alive and belongs to this account, renewing it when needed.
   const obtenerAcceso = useAccesoDeEco(token);
@@ -273,6 +289,7 @@ export function ChatArea({
     setPhase("idle");
     finalizeRef.current = null;
     setSendError(null);
+    setRevisando(false);
     void (async () => {
       try {
         const r = await fetchConAcceso(
@@ -487,7 +504,11 @@ export function ChatArea({
       rebobinar({
         texto: ECO_ENVIO_INCIERTO,
         reingresar: false,
-        revisar: { ciphertext: envelope.ciphertext, nonce: envelope.nonce },
+        revisar: {
+          sobre: { ciphertext: envelope.ciphertext, nonce: envelope.nonce },
+          borrador: plain,
+          terminoEn: Date.now(),
+        },
       });
 
     // One attempt with a given token. A 401 is thrown before any event is
@@ -665,17 +686,27 @@ export function ChatArea({
   // ENTERA. Cualquier lectura que falle o se quede a medias responde
   // `incompleto`, que no demuestra nada, y la revisión puede repetirse.
   const revisar = useCallback(
-    async (enviado: EnvioEcoPorConfirmar) => {
+    async (envio: EnvioPorRevisar) => {
+      const hilo = threadId;
       setRevisando(true);
+      // El servidor puede seguir escribiendo después de que el navegador se fue:
+      // antes del margen, ni la conversación entera dice que no está.
+      const falta = envio.terminoEn + margenDeRevisionMs - Date.now();
+      if (falta > 0) await new Promise((r) => setTimeout(r, falta));
       const leidos: EcoMessage[] = [];
       let completa = false;
+      let tope = false;
       let sesionTerminada = false;
       try {
         let cursor: string | undefined;
-        for (let pagina = 0; pagina < PAGINAS_DE_REVISION; pagina++) {
+        for (let pagina = 0; ; pagina++) {
+          if (pagina === PAGINAS_DE_REVISION) {
+            tope = true;
+            break;
+          }
           const r = await fetchConAcceso(
             obtenerAcceso,
-            `${apiBase}/eco/threads/${threadId}${
+            `${apiBase}/eco/threads/${hilo}${
               cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""
             }`,
           );
@@ -697,33 +728,59 @@ export function ChatArea({
       } catch {
         completa = false;
       }
+      // Otro hilo en pantalla: este resultado no es de lo que se ve.
+      if (hiloActual.current !== hilo) return;
       const hallazgo: HallazgoDelEnvioEco = buscarEnvioEco(
         leidos,
-        enviado,
+        envio.sobre,
         completa,
       );
-      // Lo leído pasa a la pantalla sólo si es la conversación entera o si ahí
-      // está el mensaje: así la persona lo ve con sus propios ojos.
-      if (completa || hallazgo === "encontrado") {
-        setMessages(leidos);
-        setHasMore(!completa);
+      // La lista se sustituye sólo con la conversación ENTERA, y sin perder el
+      // aviso de crisis que se pintó aquí y el servidor aún no devuelve.
+      if (completa) {
+        setMessages((antes) => [
+          ...leidos,
+          ...antes.filter(
+            (m) =>
+              m.id.startsWith("crisis-") &&
+              !leidos.some(
+                (l) =>
+                  l.kind === "crisis" && l.assistantText === m.assistantText,
+              ),
+          ),
+        ]);
+        setHasMore(false);
+      }
+      if (hallazgo === "encontrado") {
+        // Ya consta: el texto que sigue en la caja, si nadie lo tocó, es un
+        // duplicado esperando un Enter.
+        setText((t) => (t === envio.borrador ? "" : t));
       }
       setSendError(
-        hallazgo === "incompleto"
+        hallazgo === "encontrado"
           ? {
-              texto: ECO_REVISION_DEL_ENVIO.incompleto,
-              reingresar: sesionTerminada,
-              revisar: enviado,
-            }
-          : {
-              texto: ECO_REVISION_DEL_ENVIO[hallazgo],
+              texto: ECO_REVISION_DEL_ENVIO.encontrado,
               reingresar: false,
               tono: "estado",
-            },
+            }
+          : hallazgo === "ausente"
+            ? {
+                texto: ECO_REVISION_DEL_ENVIO.ausente,
+                reingresar: false,
+                tono: "estado",
+                revisar: envio,
+              }
+            : tope
+              ? { texto: ECO_REVISION_DEMASIADO_LARGA, reingresar: false }
+              : {
+                  texto: ECO_REVISION_DEL_ENVIO.incompleto,
+                  reingresar: sesionTerminada,
+                  revisar: envio,
+                },
       );
       setRevisando(false);
     },
-    [apiBase, threadId, obtenerAcceso],
+    [apiBase, threadId, obtenerAcceso, margenDeRevisionMs],
   );
 
   const confirmOffer = useCallback(async () => {
@@ -966,7 +1023,7 @@ export function ChatArea({
           onSend={() => void send()}
           streaming={busy || revisando}
           error={sendError}
-          onRevisar={(enviado) => void revisar(enviado)}
+          onRevisar={(envio) => void revisar(envio)}
           revisando={revisando}
         />
       </section>
@@ -1305,7 +1362,7 @@ function Composer({
   onSend: () => void;
   streaming: boolean;
   error: FalloDeEnvio | null;
-  onRevisar: (enviado: EnvioEcoPorConfirmar) => void;
+  onRevisar: (envio: EnvioPorRevisar) => void;
   revisando: boolean;
 }) {
   return (

@@ -18,6 +18,7 @@ import {
 } from "vitest";
 import { encryptString } from "@psico/crypto";
 import {
+  ECO_PETICION_RECHAZADA,
   buscarEnvioEco,
   resultadoDelEnvioEco,
   type EcoSseEvent,
@@ -117,7 +118,15 @@ async function enviarPorElCable(
           const p = JSON.parse(data) as { event?: unknown };
           if (typeof p.event === "string") eventos.push(p as EcoSseEvent);
         } catch {
-          // Un marco ilegible se descarta, como en el cliente.
+          // Un marco de error de TEXTO lo escribe Nest antes del controlador; el
+          // cliente lo nombra (`esErrorDeTexto` en @psico/api-client). Cualquier
+          // otro marco ilegible se descarta.
+          if (crudo.split("\n").some((l) => l.trim() === "event: error")) {
+            eventos.push({
+              event: "error",
+              data: { code: ECO_PETICION_RECHAZADA, message: "" },
+            });
+          }
         }
         sep = resto.indexOf("\n\n");
       }
@@ -143,13 +152,16 @@ function resultado(o: Observado) {
  * Un proxy entre el cliente y la API que deja pasar la petición y, cuando
  * `listo()` resuelve, corta la respuesta: `cierra` la termina limpia y sin un
  * solo byte de cuerpo; `cae` destruye la conexión. Nada de lo que la API
- * llegue a emitir pasa.
+ * llegue a emitir pasa. Guarda lo que la API le había mandado en el instante
+ * del corte, para poder afirmar que no había salido ningún marco todavía.
  */
-function proxyQueCorta(
+async function proxyQueCorta(
   destino: number,
   modo: "cierra" | "cae",
   listo: () => Promise<void>,
-): Promise<http.Server> {
+): Promise<{ server: http.Server; alCortar: () => string | null }> {
+  let recibido = "";
+  let alCortar: string | null = null;
   const server = http.createServer((req, res) => {
     const arriba = http.request({
       host: "127.0.0.1",
@@ -159,10 +171,17 @@ function proxyQueCorta(
       headers: req.headers,
     });
     arriba.on("error", () => undefined);
-    arriba.on("response", (r) => r.resume());
+    arriba.on("response", (r) => {
+      r.setEncoding("utf8");
+      r.on("data", (c: string) => {
+        recibido += c;
+      });
+      r.on("error", () => undefined);
+    });
     req.pipe(arriba);
     void listo().then(
       () => {
+        alCortar = recibido;
         arriba.destroy();
         if (modo === "cierra") {
           res.writeHead(200, { "content-type": "text/event-stream" });
@@ -174,7 +193,8 @@ function proxyQueCorta(
       () => res.socket?.destroy(),
     );
   });
-  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server)));
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", () => ok()));
+  return { server, alCortar: () => alCortar };
 }
 
 suite(
@@ -306,8 +326,8 @@ suite(
         "cierra",
         cuandoEsteGuardado(u.hilo),
       );
-      proxies.push(proxy);
-      const puerto = (proxy.address() as AddressInfo).port;
+      proxies.push(proxy.server);
+      const puerto = (proxy.server.address() as AddressInfo).port;
       const { sobre, body } = cuerpo(u.hilo, "hola eco");
 
       const visto = await enviarPorElCable(
@@ -316,6 +336,11 @@ suite(
         body,
       );
 
+      // Con el mensaje YA escrito, la API todavía no había emitido ningún marco:
+      // eso es lo que se mide, no algo que el proxy fabrique.
+      const enElCorte = proxy.alCortar();
+      expect(enElCorte).not.toBeNull();
+      expect(enElCorte).not.toContain("data:");
       // Lo que recibió el navegador: un 200 sin un solo marco.
       expect(visto).toEqual({ estadoHttp: null, eventos: [], cayo: false });
       // Lo que hay en la base: el mensaje, sólo cifrado, con ESE sobre.
@@ -350,8 +375,8 @@ suite(
         "cae",
         cuandoEsteGuardado(u.hilo),
       );
-      proxies.push(proxy);
-      const puerto = (proxy.address() as AddressInfo).port;
+      proxies.push(proxy.server);
+      const puerto = (proxy.server.address() as AddressInfo).port;
       const { sobre, body } = cuerpo(u.hilo, "hola eco");
 
       const visto = await enviarPorElCable(
@@ -360,6 +385,7 @@ suite(
         body,
       );
 
+      expect(proxy.alCortar()).not.toContain("data:");
       expect(visto.cayo).toBe(true);
       expect(visto.eventos).toEqual([]);
       expect(await filas(u.hilo)).toHaveLength(1);
@@ -419,6 +445,25 @@ suite(
         );
         expect(resultado(visto)).toBe("rechazado");
         expect(await filas(u.hilo)).toHaveLength(10);
+        expect(embedding.embed).not.toHaveBeenCalled();
+      });
+
+      it("la validación (más de 2000 caracteres): un marco de TEXTO, rechazado, y ninguna fila", async () => {
+        const u = await crearUsuario("demasiado-largo");
+        const { body } = cuerpo(u.hilo, "a".repeat(2001));
+
+        const visto = await enviarPorElCable(
+          `http://127.0.0.1:${apiPort}/api/eco/messages`,
+          u.token,
+          body,
+        );
+
+        const [ev] = visto.eventos;
+        expect(ev?.event === "error" && ev.data.code).toBe(
+          ECO_PETICION_RECHAZADA,
+        );
+        expect(resultado(visto)).toBe("rechazado");
+        expect(await filas(u.hilo)).toEqual([]);
         expect(embedding.embed).not.toHaveBeenCalled();
       });
 

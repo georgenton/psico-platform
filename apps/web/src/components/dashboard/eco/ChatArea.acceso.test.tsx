@@ -307,14 +307,19 @@ describe("ChatArea · cuando no puede enviarse, lo dice y no lo da por enviado",
     await waitFor(() => expect(envio.tokens).toEqual([VIVO]));
   });
 
-  it("un flujo que se cierra sin ningún marco legible no se da por enviado", async () => {
+  it("un flujo que se cierra sin ningún marco legible no se da por enviado, ni por perdido", async () => {
+    // El servidor guarda el mensaje ANTES de emitir el primer marco: sin `done`
+    // no consta ni que llegó ni que no. Ver `ChatArea.resultado.test.tsx`.
     envio.intentos = [{ eventos: [] }];
     montar(VIVO);
     await enviar();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /no pudimos enviar tu mensaje/i,
-    );
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent(/no pudimos confirmar el resultado/i);
+    expect(aviso).not.toHaveTextContent(/no pudimos enviar/i);
     expect(await caja()).toHaveValue("hola");
+    expect(
+      screen.getByRole("button", { name: /revisar la conversación/i }),
+    ).toBeInTheDocument();
     expect(await enlaceAyuda()).toBeInTheDocument();
   });
 });

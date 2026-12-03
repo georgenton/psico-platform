@@ -162,8 +162,11 @@ describe("si llegó, se queda en pantalla", () => {
     await enviar();
     await seVe();
     expect(await caja()).toHaveValue("hola");
+    // Sin `done` no consta si se guardó: no se dice «no se envió».
     expect(
-      screen.getByText("No pudimos enviar tu mensaje. Inténtalo de nuevo."),
+      screen.getByText(
+        "No pudimos confirmar el resultado. Conservamos tu texto; revisa la conversación antes de volver a enviarlo.",
+      ),
     ).toBeInTheDocument();
   });
 

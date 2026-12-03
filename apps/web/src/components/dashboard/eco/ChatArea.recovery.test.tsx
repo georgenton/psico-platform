@@ -43,12 +43,16 @@ describe("estructura del envío de Eco", () => {
   });
 
   it("y el intento termina ANTES de poder revelar lo que llegó a medias", () => {
-    const cierre = FUENTE.indexOf("if (fallo) {");
+    // La clasificación tras el flujo: sólo un `done` llega a revelar algo.
+    const cierre = FUENTE.lastIndexOf("resultadoDelEnvioEco({");
     const revelado = FUENTE.indexOf("if (buffered) {");
     expect(cierre).toBeGreaterThan(-1);
     expect(revelado).toBeGreaterThan(-1);
     expect(cierre).toBeLessThan(revelado);
-    expect(FUENTE.slice(cierre, revelado)).toContain("return;");
+    const tramo = FUENTE.slice(cierre, revelado);
+    expect(tramo).toContain('if (resultado === "rechazado")');
+    expect(tramo).toContain('if (resultado === "incierto")');
+    expect(tramo.split("return;").length).toBeGreaterThanOrEqual(3);
   });
 
   it("el `catch` usa el mismo rebobinado, no una copia", () => {

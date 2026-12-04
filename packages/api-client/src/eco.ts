@@ -42,6 +42,11 @@ export const ecoApi = {
   createThread: () =>
     apiClient.post<EcoThreadCreatedResponse>("/eco/threads", {}),
 
+  /**
+   * One page of a thread, oldest first. Without `cursor` it is the LATEST
+   * page; pass the id of the oldest message you already hold to get the page
+   * before it. `hasMore` means there are older messages.
+   */
   getThread: (id: string, cursor?: string) => {
     const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
     return apiClient.get<EcoThreadResponse>(`/eco/threads/${id}${qs}`);

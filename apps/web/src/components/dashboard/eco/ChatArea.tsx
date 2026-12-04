@@ -681,10 +681,13 @@ export function ChatArea({
   // ─── Revisar un envío cuyo resultado no pudo confirmarse ──────────────────
   //
   // Lee la conversación de verdad —con el acceso del chat— y busca el sobre
-  // cifrado exacto que salió. Las páginas van en orden de creación, así que se
-  // sigue hasta la última: «no aparece» sólo se dice con la conversación leída
-  // ENTERA. Cualquier lectura que falle o se quede a medias responde
-  // `incompleto`, que no demuestra nada, y la revisión puede repetirse.
+  // cifrado exacto que salió. Las páginas van HACIA ATRÁS: la primera son los
+  // mensajes más recientes —donde estará el envío, si se guardó— y cada cursor
+  // es el más antiguo ya leído. En cuanto aparece, lo que falta leer no cambia
+  // la respuesta. «No aparece» sólo se dice con la conversación leída ENTERA.
+  // Cualquier lectura que falle, se quede a medias o traiga páginas que se
+  // solapan responde `incompleto`, que no demuestra nada, y la revisión puede
+  // repetirse.
   const revisar = useCallback(
     async (envio: EnvioPorRevisar) => {
       const hilo = threadId;
@@ -693,7 +696,10 @@ export function ChatArea({
       // antes del margen, ni la conversación entera dice que no está.
       const falta = envio.terminoEn + margenDeRevisionMs - Date.now();
       if (falta > 0) await new Promise((r) => setTimeout(r, falta));
+      // Siempre un tramo CONTIGUO que acaba en el mensaje más reciente: cada
+      // página leída va delante de las anteriores.
       const leidos: EcoMessage[] = [];
+      const vistos = new Set<string>();
       let completa = false;
       let tope = false;
       let sesionTerminada = false;
@@ -716,14 +722,23 @@ export function ChatArea({
           }
           if (!r.res.ok) break;
           const data = (await r.res.json()) as EcoThreadResponse;
-          leidos.push(...data.messages);
+          // Una página que repite lo ya leído no viene de donde se pidió —un
+          // servidor que pagina en otra dirección, por ejemplo—: lo leído deja
+          // de ser un tramo seguido y no acredita nada.
+          if (data.messages.some((m) => vistos.has(m.id))) break;
+          for (const m of data.messages) vistos.add(m.id);
+          leidos.unshift(...data.messages);
           if (!data.hasMore) {
             completa = true;
             break;
           }
-          const ultimo = data.messages.at(-1)?.id;
-          if (!ultimo) break;
-          cursor = ultimo;
+          if (
+            buscarEnvioEco(data.messages, envio.sobre, false) === "encontrado"
+          )
+            break;
+          const masAntiguo = data.messages[0]?.id;
+          if (!masAntiguo) break;
+          cursor = masAntiguo;
         }
       } catch {
         completa = false;
@@ -735,9 +750,11 @@ export function ChatArea({
         envio.sobre,
         completa,
       );
-      // La lista se sustituye sólo con la conversación ENTERA, y sin perder el
-      // aviso de crisis que se pintó aquí y el servidor aún no devuelve.
-      if (completa) {
+      // La lista se sustituye por lo leído cuando es la conversación ENTERA o
+      // cuando el envío está en ella —un tramo que acaba en lo más reciente es
+      // lo mismo que muestra una recarga—, sin perder el aviso de crisis que se
+      // pintó aquí y el servidor aún no devuelve.
+      if (completa || hallazgo === "encontrado") {
         setMessages((antes) => [
           ...leidos,
           ...antes.filter(
@@ -749,7 +766,9 @@ export function ChatArea({
               ),
           ),
         ]);
-        setHasMore(false);
+        // Si quedó algo más antiguo sin leer, el botón de mensajes anteriores
+        // sigue desde el más antiguo de lo leído.
+        setHasMore(!completa);
       }
       if (hallazgo === "encontrado") {
         // Ya consta: el texto que sigue en la caja, si nadie lo tocó, es un

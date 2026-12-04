@@ -161,16 +161,28 @@ export class EcoService {
     });
     if (!thread) throw new NotFoundException("ECO_THREAD_NOT_FOUND");
 
-    const messages = await this.prisma.ecoMessage.findMany({
+    // Pages go BACKWARDS from the newest message: the first page is the latest
+    // `THREAD_PAGE_SIZE`, `cursor` is the oldest message the client already
+    // holds, and `hasMore` means "there are OLDER messages". That is what the
+    // web and mobile chats assume — they render the first page as the end of
+    // the conversation and prepend whatever «↑ Mensajes anteriores» brings.
+    // This used to read ascending, so the first page was the oldest 50 and the
+    // latest messages of a long thread never showed after a reload.
+    //
+    // `id` breaks `createdAt` ties: a cursor over a non-unique column can
+    // repeat or skip the rows that share the boundary instant.
+    const newestFirst = await this.prisma.ecoMessage.findMany({
       where: { threadId },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       cursor: cursor ? { id: cursor } : undefined,
       skip: cursor ? 1 : 0,
       take: THREAD_PAGE_SIZE + 1, // +1 to detect hasMore
     });
 
-    const hasMore = messages.length > THREAD_PAGE_SIZE;
-    const page = hasMore ? messages.slice(0, THREAD_PAGE_SIZE) : messages;
+    const hasMore = newestFirst.length > THREAD_PAGE_SIZE;
+    // Within a page the order stays chronological, so prepending pages
+    // rebuilds the conversation as it was written.
+    const page = newestFirst.slice(0, THREAD_PAGE_SIZE).reverse();
 
     return {
       thread,

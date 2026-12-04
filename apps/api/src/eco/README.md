@@ -10,10 +10,17 @@ therapist.** Per `docs/design/handoff/08-eco.md`.
 | GET    | `/api/eco/caps`                | ✓    | global      | Persona (name, voice, capabilities) |
 | GET    | `/api/eco/threads`             | ✓    | global      | Sidebar rail of recent threads      |
 | POST   | `/api/eco/threads`             | ✓    | global      | Create a new thread                 |
-| GET    | `/api/eco/threads/:id`         | ✓    | global      | Paginated thread view (cursor)      |
+| GET    | `/api/eco/threads/:id`         | ✓    | global      | Thread page, newest first (cursor)  |
 | DELETE | `/api/eco/threads/:id`         | ✓    | global      | Delete a thread                     |
 | POST   | `/api/eco/messages`            | ✓    | 30/min/user | Send a message (SSE stream)         |
 | POST   | `/api/eco/messages/:id/report` | ✓    | global      | Flag an Eco reply for human review  |
+
+`GET /api/eco/threads/:id` pages **backwards**: without `?cursor=` it returns
+the latest 50 messages; `?cursor=<id>` is the oldest message the client already
+holds and returns the 50 before it; `hasMore` means older messages remain.
+Within a page messages are oldest first, so prepending pages rebuilds the
+conversation. `createdAt` ties break on `id` — without it the cursor skipped
+rows that shared the boundary instant (`eco-thread-pagination.pg-spec.ts`).
 
 ## Privacy contract (hybrid encryption)
 

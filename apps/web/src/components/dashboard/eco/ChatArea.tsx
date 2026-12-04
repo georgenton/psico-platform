@@ -70,6 +70,12 @@ interface PendienteDelHilo {
 /** Cuántas páginas de 50 se leen como mucho al revisar la conversación. */
 const PAGINAS_DE_REVISION = 20;
 
+/**
+ * A cuánto del final se considera que la persona sigue «al final». Un poco de
+ * holgura: un desplazamiento de un par de píxeles no es subir a leer.
+ */
+const UMBRAL_DEL_FINAL_PX = 24;
+
 const SESION_TERMINADA: FalloDeEnvio = {
   texto:
     "Tu sesión terminó y tu mensaje no se envió: sigue en la caja. Vuelve a iniciar sesión para continuar.",
@@ -423,6 +429,39 @@ export function ChatArea({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, displayed, phase, loadingMore]);
+
+  // ─── Pegado al final aunque la caja cambie de alto ───────────────────────
+  //
+  // Bajar al final no basta si la caja encoge DESPUÉS. Medido en staging: en
+  // `/dashboard/eco` la franja «Para empezar» llega unos 500 ms después de la
+  // conversación, ocupa 100 px de la misma columna y la caja pasa de 598 a 498:
+  // el último mensaje quedaba tapado hasta que la persona desplazaba. Ningún
+  // efecto vuelve a correr, porque la lista no cambió.
+  //
+  // Si la persona estaba al final cuando cambia el alto, se vuelve al final.
+  // Si había subido a leer, no se la mueve. «Estaba al final» se calcula con
+  // el alto de ANTES, que es lo que veía: al encoger, `scrollTop` no cambia.
+  // No se deduce del evento `scroll`, y la razón está medida en Chromium. El
+  // aviso de tamaño puede llegar antes que ese evento en el mismo fotograma, y
+  // el evento puede medir una caja que ya encogió y concluir que no está al
+  // final.
+  //
+  // El alto se mide al montar, no en el primer aviso: si la caja cambia en el
+  // primer fotograma, ese aviso ya trae el alto nuevo.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let alto = el.clientHeight;
+    const observador = new ResizeObserver(() => {
+      const antes = alto;
+      alto = el.clientHeight;
+      const estabaAlFinal =
+        el.scrollHeight - el.scrollTop - antes <= UMBRAL_DEL_FINAL_PX;
+      if (estabaAlFinal) el.scrollTop = el.scrollHeight;
+    });
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
 
   // ─── Commit the reply once the typewriter catches up ─────────────────────
   //

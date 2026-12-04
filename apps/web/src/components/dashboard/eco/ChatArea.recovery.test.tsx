@@ -23,13 +23,20 @@ describe("estructura del envío de Eco", () => {
     expect(i).toBeGreaterThan(-1);
     const cuerpo = FUENTE.slice(i, FUENTE.indexOf("};", i));
     for (const paso of [
-      "setSendError(",
+      // El aviso y el texto van a SU hilo, que puede no ser el que se ve.
+      "entregar(hilo, motivo",
       "msg.id !== optimisticId",
-      "setText(plain)",
-      'setPhase("idle")',
+      // El texto vuelve sólo a una caja vacía: no pisa un borrador más reciente.
+      "(t.trim() ? t : plain)",
+      "soltarVista()",
     ]) {
       expect(cuerpo).toContain(paso);
     }
+    // `soltarVista` es la que deja la fase en reposo.
+    const j = FUENTE.indexOf("const soltarVista = (");
+    expect(FUENTE.slice(j, FUENTE.indexOf("};", j))).toContain(
+      'setPhase("idle")',
+    );
     // Y sólo uno: dos definiciones serían dos verdades.
     expect(FUENTE.split("const rebobinar = (")).toHaveLength(2);
   });
@@ -45,7 +52,7 @@ describe("estructura del envío de Eco", () => {
   it("y el intento termina ANTES de poder revelar lo que llegó a medias", () => {
     // La clasificación tras el flujo: sólo un `done` llega a revelar algo.
     const cierre = FUENTE.lastIndexOf("resultadoDelEnvioEco({");
-    const revelado = FUENTE.indexOf("if (buffered) {");
+    const revelado = FUENTE.indexOf("if (buffered && enPantalla()) {");
     expect(cierre).toBeGreaterThan(-1);
     expect(revelado).toBeGreaterThan(-1);
     expect(cierre).toBeLessThan(revelado);

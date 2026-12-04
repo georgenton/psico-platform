@@ -58,6 +58,15 @@ interface EnvioPorRevisar {
   terminoEn: number;
 }
 
+/**
+ * Lo que un hilo deja pendiente mientras se ve otro: el texto de su caja y,
+ * si lo hay, lo que se le dijo de su último envío. Vuelve al abrirlo.
+ */
+interface PendienteDelHilo {
+  borrador: string;
+  error: FalloDeEnvio | null;
+}
+
 /** Cuántas páginas de 50 se leen como mucho al revisar la conversación. */
 const PAGINAS_DE_REVISION = 20;
 
@@ -229,10 +238,70 @@ export function ChatArea({
   const [sendError, setSendError] = useState<FalloDeEnvio | null>(null);
   // Mientras se revisa la conversación tras un resultado incierto.
   const [revisando, setRevisando] = useState(false);
-  // El hilo que se está viendo AHORA: una revisión que empezó en otro descarta
-  // su resultado en vez de pintarlo aquí.
-  const hiloActual = useRef(threadId);
-  hiloActual.current = threadId;
+
+  // ─── Cada hilo con lo suyo ───────────────────────────────────────────────
+  //
+  // `EcoShell` no remonta el chat al cambiar de hilo: el mismo componente pasa
+  // de A a B. Lo que A dejó en vuelo —un envío, una página anterior, una
+  // revisión— termina después en un componente que ya enseña B. Antes lo
+  // pintaba aquí: el texto de A sustituía el borrador de B, sus filas entraban
+  // en la lista de B, y «Revisar» invitaba a reenviar en B y leía B.
+  //
+  // `hiloMostrado` es el hilo al que pertenecen AHORA la lista, la caja y el
+  // aviso; cambia en el mismo efecto que guarda y repone lo de cada uno.
+  // Lo que termina para un hilo que no se ve no toca nada visible: su texto y
+  // su resultado esperan en `pendientes` hasta que se vuelva a él.
+  const hiloMostrado = useRef(threadId);
+  const pendientes = useRef(new Map<string, PendienteDelHilo>());
+  // Sube con cada cambio de hilo: una página anterior pedida en otra vista no
+  // se antepone a la lista de ésta.
+  const vista = useRef(0);
+  // Espejos de la caja y del aviso, al día también entre `set` y render.
+  const textoRef = useRef(text);
+  textoRef.current = text;
+  const errorRef = useRef(sendError);
+  errorRef.current = sendError;
+  // Los hilos con un envío aún en vuelo. Volver a uno de ellos no deja enviar
+  // otro hasta que ése termine.
+  const [enVuelo, setEnVuelo] = useState<ReadonlySet<string>>(() => new Set());
+
+  const ponerTexto = useCallback((ajustar: (t: string) => string) => {
+    const siguiente = ajustar(textoRef.current);
+    textoRef.current = siguiente;
+    setText(siguiente);
+  }, []);
+  const ponerError = useCallback((error: FalloDeEnvio | null) => {
+    errorRef.current = error;
+    setSendError(error);
+  }, []);
+
+  /**
+   * Entrega a su hilo lo que dejó un envío o una revisión: en pantalla si es
+   * el que se ve, y si no, guardado para cuando se vuelva a él. `ajustar`
+   * recibe el texto que tenga la caja de ESE hilo, nunca el de otro.
+   */
+  const entregar = useCallback(
+    (
+      hilo: string,
+      error: FalloDeEnvio | null,
+      ajustar: (t: string) => string,
+    ) => {
+      if (hiloMostrado.current === hilo) {
+        ponerError(error);
+        ponerTexto(ajustar);
+        return;
+      }
+      const previo = pendientes.current.get(hilo) ?? {
+        borrador: "",
+        error: null,
+      };
+      pendientes.current.set(hilo, {
+        borrador: ajustar(previo.borrador),
+        error,
+      });
+    },
+    [ponerError, ponerTexto],
+  );
   // The token the page rendered with lives fifteen minutes; this hands out one
   // that is alive and belongs to this account, renewing it when needed.
   const obtenerAcceso = useAccesoDeEco(token);
@@ -275,8 +344,37 @@ export function ChatArea({
     text: string;
   } | null>(null);
 
-  const busy = phase !== "idle";
+  const busy = phase !== "idle" || enVuelo.has(threadId);
   const displayed = useSmoothReveal(streamTarget, busy);
+
+  // ─── Change of thread: each one keeps what is its own ────────────────────
+  useEffect(() => {
+    const previo = hiloMostrado.current;
+    if (previo === threadId) return;
+    // Lo que se deja: el texto de la caja y, si un envío quedó sin confirmar,
+    // su aviso con la revisión. Los demás avisos ya cumplieron.
+    const error = errorRef.current;
+    pendientes.current.set(previo, {
+      borrador: textoRef.current,
+      error: error?.revisar ? error : null,
+    });
+    hiloMostrado.current = threadId;
+    vista.current += 1;
+    // Lo que se encuentra: lo que este hilo dejó, o una caja vacía.
+    const guardado = pendientes.current.get(threadId);
+    pendientes.current.delete(threadId);
+    ponerTexto(() => guardado?.borrador ?? "");
+    ponerError(guardado?.error ?? null);
+    // Nada de lo que estaba en curso en la vista anterior sigue aquí. (Una
+    // respuesta de A a medio revelar no llega a la lista de B: la carga de B
+    // la sustituye, y su propio envío pone `finalizeRef` a cero antes de usarlo.)
+    setStreamTarget("");
+    setPhase("idle");
+    setRevisando(false);
+    setLoadingMore(false);
+    setLastSources([]);
+    setOffer(null);
+  }, [threadId, ponerTexto, ponerError]);
 
   // ─── Load history when thread changes ────────────────────────────────────
 
@@ -285,11 +383,6 @@ export function ChatArea({
     setLoading(true);
     setHistoryError(null);
     setMessages([]);
-    setStreamTarget("");
-    setPhase("idle");
-    finalizeRef.current = null;
-    setSendError(null);
-    setRevisando(false);
     void (async () => {
       try {
         const r = await fetchConAcceso(
@@ -343,18 +436,24 @@ export function ChatArea({
     const fin = finalizeRef.current;
     finalizeRef.current = null;
     if (fin && fin.text) {
-      setMessages((m) => [
-        ...m,
-        {
-          id: fin.id,
-          kind: "assistant",
-          textCiphertext: null,
-          textNonce: null,
-          assistantText: fin.text,
-          suggestedBookId: null,
-          createdAt: new Date(),
-        },
-      ]);
+      // Al volver a un hilo con su envío en vuelo, la lista se cargó de nuevo:
+      // si ya trae esta respuesta, no se añade otra vez.
+      setMessages((m) =>
+        m.some((x) => x.id === fin.id)
+          ? m
+          : [
+              ...m,
+              {
+                id: fin.id,
+                kind: "assistant",
+                textCiphertext: null,
+                textNonce: null,
+                assistantText: fin.text,
+                suggestedBookId: null,
+                createdAt: new Date(),
+              },
+            ],
+      );
     }
     setPhase("idle");
     setStreamTarget("");
@@ -367,6 +466,9 @@ export function ChatArea({
     if (!hasMore || loadingMore || messages.length === 0) return;
     const oldestId = messages[0]?.id;
     if (!oldestId || oldestId.startsWith("local-")) return; // optimistic msg
+    // Pedida en ESTA vista: si se cambia de hilo antes de que llegue, la página
+    // es de otra lista y no se antepone a la que se ve.
+    const miVista = vista.current;
     setLoadingMore(true);
 
     // Snapshot scroll geometry so we can restore position after prepending.
@@ -382,6 +484,7 @@ export function ChatArea({
       if ("acceso" in r) throw new Error(r.acceso.estado);
       if (!r.res.ok) throw new Error(`HTTP ${r.res.status}`);
       const data = (await r.res.json()) as EcoThreadResponse;
+      if (vista.current !== miVista) return;
       setMessages((prev) => [...data.messages, ...prev]);
       setHasMore(data.hasMore);
 
@@ -396,7 +499,8 @@ export function ChatArea({
     } catch {
       // Silent fail — user can retry by scrolling again.
     } finally {
-      setLoadingMore(false);
+      // El cambio de hilo ya lo soltó; aquí podría soltar el de otra vista.
+      if (vista.current === miVista) setLoadingMore(false);
     }
   }, [hasMore, loadingMore, messages, apiBase, threadId, obtenerAcceso]);
 
@@ -425,11 +529,18 @@ export function ChatArea({
       return;
     }
 
+    // Este envío es de ESTE hilo. Si se cambia de hilo antes de que termine, lo
+    // que traiga no se pinta en el otro —ni filas, ni texto, ni avisos— y su
+    // resultado espera en el suyo. Sólo la ayuda de crisis no espera a nada.
+    const hilo = threadId;
+    const enPantalla = () => hiloMostrado.current === hilo;
+
     finalizeRef.current = null;
     setPhase("receiving");
     setStreamTarget("");
-    setSendError(null);
-    setText("");
+    ponerError(null);
+    ponerTexto(() => "");
+    setEnVuelo((s) => new Set(s).add(hilo));
 
     // Optimistically push the user's message so it shows immediately
     // even before the server confirms.
@@ -460,38 +571,56 @@ export function ChatArea({
     /**
      * El aviso se pinta al llegar, y no es parte del intento: lo que le pase
      * después a la conexión rebobina lo que la persona escribió, no esto.
+     *
+     * La ayuda sale SIEMPRE, también si en pantalla hay ya otro hilo: no se
+     * retiene para nadie. Lo que sólo va a su hilo es la fila del aviso.
      */
     const avisar = (
       aviso: Extract<EcoSseEvent, { event: "crisis" }>["data"],
     ) => {
       avisado = true;
       setCrisisData(aviso);
-      setMessages((m) => [
-        ...m,
-        {
-          id: `crisis-${Date.now()}`,
-          kind: "crisis",
-          textCiphertext: null,
-          textNonce: null,
-          assistantText: aviso.text,
-          suggestedBookId: null,
-          createdAt: new Date(),
-        },
-      ]);
+      if (!enPantalla()) return;
+      setMessages((m) =>
+        m.some((x) => x.kind === "crisis" && x.assistantText === aviso.text)
+          ? m
+          : [
+              ...m,
+              {
+                id: `crisis-${Date.now()}`,
+                kind: "crisis",
+                textCiphertext: null,
+                textNonce: null,
+                assistantText: aviso.text,
+                suggestedBookId: null,
+                createdAt: new Date(),
+              },
+            ],
+      );
+    };
+
+    /** Lo que se ve de este intento, sólo si su hilo es el que se ve. */
+    const soltarVista = () => {
+      if (!enPantalla()) return;
+      finalizeRef.current = null;
+      setStreamTarget("");
+      setPhase("idle");
     };
 
     /**
      * Deshacer este intento: ni burbuja huérfana, ni texto perdido, ni fase
      * ocupada. Lo usan los dos caminos de fallo —el `catch` y el evento del
      * flujo— para que no puedan discrepar.
+     *
+     * El texto vuelve a la caja de SU hilo, y sólo si esa caja está vacía: un
+     * borrador más reciente no se pisa.
      */
     const rebobinar = (motivo: FalloDeEnvio) => {
-      setSendError(motivo);
-      setMessages((m) => m.filter((msg) => msg.id !== optimisticId));
-      setText(plain);
-      finalizeRef.current = null;
-      setStreamTarget("");
-      setPhase("idle");
+      if (enPantalla()) {
+        setMessages((m) => m.filter((msg) => msg.id !== optimisticId));
+      }
+      soltarVista();
+      entregar(hilo, motivo, (t) => (t.trim() ? t : plain));
     };
 
     /**
@@ -516,7 +645,7 @@ export function ChatArea({
     const intentar = (accessToken: string) =>
       ecoApi.sendMessage(
         {
-          threadId,
+          threadId: hilo,
           textPlaintext: plain,
           textCiphertext: envelope.ciphertext,
           textNonce: envelope.nonce,
@@ -529,7 +658,7 @@ export function ChatArea({
             switch (ev.event) {
               case "delta":
                 buffered += ev.data.text;
-                setStreamTarget(buffered);
+                if (enPantalla()) setStreamTarget(buffered);
                 break;
               case "crisis":
                 avisar(ev.data);
@@ -537,15 +666,18 @@ export function ChatArea({
               case "suggestion":
                 // v1 just appends a note. Future: render a book/exercise card.
                 buffered += `\n\n📚 Sugerencia: ${ev.data.rationale}`;
-                setStreamTarget(buffered);
+                if (enPantalla()) setStreamTarget(buffered);
                 break;
               case "done":
                 doneMessageId = ev.data.messageId;
-                // Fase H — surface the retrieved sources + the resonance offer.
-                setLastSources(ev.data.sources ?? []);
-                if (ev.data.resonanceOffer) {
-                  setOffer(ev.data.resonanceOffer);
-                  setOfferState("idle");
+                // Fase H — surface the retrieved sources + the resonance offer,
+                // only under the conversation they belong to.
+                if (enPantalla()) {
+                  setLastSources(ev.data.sources ?? []);
+                  if (ev.data.resonanceOffer) {
+                    setOffer(ev.data.resonanceOffer);
+                    setOfferState("idle");
+                  }
                 }
                 break;
               case "error":
@@ -561,53 +693,95 @@ export function ChatArea({
       );
 
     try {
-      // Nothing is sent without an access of THIS account that is alive. The
-      // page's token lives fifteen minutes and the person may have been here
-      // longer; past that, the request was refused before Eco could read it.
-      const acceso = await obtenerAcceso();
-      if (acceso.estado !== "vigente") {
-        rebobinar(falloDeAcceso(acceso));
-        return;
-      }
       try {
-        await intentar(acceso.token);
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.statusCode !== 401) throw err;
-        // Refused although it looked alive: ask once for a fresh one. The same
-        // token back means the session was revoked, not that it expired.
-        const otro = await obtenerAcceso({ forzar: true });
-        if (otro.estado !== "vigente") {
-          rebobinar(falloDeAcceso(otro));
+        // Nothing is sent without an access of THIS account that is alive. The
+        // page's token lives fifteen minutes and the person may have been here
+        // longer; past that, the request was refused before Eco could read it.
+        const acceso = await obtenerAcceso();
+        if (acceso.estado !== "vigente") {
+          rebobinar(falloDeAcceso(acceso));
           return;
         }
-        if (otro.token === acceso.token) {
+        try {
+          await intentar(acceso.token);
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.statusCode !== 401) throw err;
+          // Refused although it looked alive: ask once for a fresh one. The
+          // same token back means the session was revoked, not that it expired.
+          const otro = await obtenerAcceso({ forzar: true });
+          if (otro.estado !== "vigente") {
+            rebobinar(falloDeAcceso(otro));
+            return;
+          }
+          if (otro.token === acceso.token) {
+            rebobinar(SESION_TERMINADA);
+            return;
+          }
+          await intentar(otro.token);
+        }
+      } catch (err) {
+        // El diagnóstico se queda en la consola, que es donde sirve; a la
+        // pantalla sólo va una frase escrita para leerse. Antes iba
+        // `err.message`, y como el cliente metía ahí el cuerpo de la respuesta,
+        // la burbuja llegó a enseñar el sobre JSON del API con su código dentro
+        // (#741).
+        console.error("Eco sendMessage failed", err);
+        const status = err instanceof ApiError ? err.statusCode : null;
+        if (status === 401) {
           rebobinar(SESION_TERMINADA);
           return;
         }
-        await intentar(otro.token);
+        // Un 4xx se negó antes de leer nada. Sin respuesta, con un 5xx o con el
+        // flujo cortado a medias, el mensaje pudo quedar guardado: el servidor
+        // lo escribe antes de emitir el primer marco.
+        const resultado = resultadoDelEnvioEco({
+          confirmado: doneMessageId,
+          estadoHttp: status,
+          codigoDeError,
+        });
+        if (resultado === "rechazado") {
+          rebobinar({
+            texto: textoDelRechazo(status, codigoDeError, fallo),
+            reingresar: false,
+          });
+          return;
+        }
+        if (resultado === "incierto") {
+          dejarIncierto();
+          return;
+        }
+        // `done` llegó antes del corte: el envío consta, y se cierra abajo.
       }
-    } catch (err) {
-      // El diagnóstico se queda en la consola, que es donde sirve; a la pantalla
-      // sólo va una frase escrita para leerse. Antes iba `err.message`, y como
-      // el cliente metía ahí el cuerpo de la respuesta, la burbuja llegó a
-      // enseñar el sobre JSON del API con su código dentro (#741).
-      console.error("Eco sendMessage failed", err);
-      const status = err instanceof ApiError ? err.statusCode : null;
-      if (status === 401) {
-        rebobinar(SESION_TERMINADA);
+
+      // Crisis takes over immediately — it should feel urgent, not gently
+      // typed. It is already on screen; what is left is to close the attempt.
+      //
+      // OJO con lo que esto NO afirma: que la persona recibiera la ayuda no
+      // dice que su mensaje conste en el historial. Con la detección local el
+      // aviso sale antes de guardar nada, y lo que se guarda después —con un
+      // plazo— puede no llegar; con la del modelo, el mensaje ya estaba
+      // guardado y es la fila del aviso la que puede faltar.
+      if (avisado) {
+        soltarVista();
+        onMessageSent();
         return;
       }
-      // Un 4xx se negó antes de leer nada. Sin respuesta, con un 5xx o con el
-      // flujo cortado a medias, el mensaje pudo quedar guardado: el servidor lo
-      // escribe antes de emitir el primer marco.
+
+      // Sin `done` no hay confirmación, y sólo una negativa de la lista de
+      // `ECO_RECHAZOS_ANTES_DE_GUARDAR` acredita que no se guardó. El resto —un
+      // flujo que se cerró sin un solo marco legible, un `error` del modelo o
+      // de los embeddings, o una respuesta a medias— puede llegar con el
+      // mensaje ya en la base: el servidor lo guarda antes de emitir el primer
+      // `delta`. Lo que haya llegado de respuesta no se revela como si
+      // estuviera completa.
       const resultado = resultadoDelEnvioEco({
         confirmado: doneMessageId,
-        estadoHttp: status,
+        estadoHttp: null,
         codigoDeError,
       });
       if (resultado === "rechazado") {
         rebobinar({
-          texto: textoDelRechazo(status, codigoDeError, fallo),
+          texto: textoDelRechazo(null, codigoDeError, fallo),
           reingresar: false,
         });
         return;
@@ -616,55 +790,30 @@ export function ChatArea({
         dejarIncierto();
         return;
       }
-      // `done` llegó antes del corte: el envío consta, y se cierra abajo.
-    }
 
-    // Crisis takes over immediately — it should feel urgent, not gently typed.
-    // It is already on screen; what is left is to close the attempt.
-    if (avisado) {
-      finalizeRef.current = null;
-      setStreamTarget("");
-      setPhase("idle");
-      onMessageSent();
-      return;
-    }
-
-    // Sin `done` no hay confirmación, y sólo una negativa de la lista de
-    // `ECO_RECHAZOS_ANTES_DE_GUARDAR` acredita que no se guardó. El resto —un
-    // flujo que se cerró sin un solo marco legible, un `error` del modelo o de
-    // los embeddings, o una respuesta a medias— puede llegar con el mensaje ya
-    // en la base: el servidor lo guarda antes de emitir el primer `delta`. Lo
-    // que haya llegado de respuesta no se revela como si estuviera completa.
-    const resultado = resultadoDelEnvioEco({
-      confirmado: doneMessageId,
-      estadoHttp: null,
-      codigoDeError,
-    });
-    if (resultado === "rechazado") {
-      rebobinar({
-        texto: textoDelRechazo(null, codigoDeError, fallo),
-        reingresar: false,
+      // Confirmado. Si su hilo ya no se ve, no hay nada que pintar: al volver
+      // a él, la conversación se carga de nuevo y la respuesta está.
+      if (buffered && enPantalla()) {
+        // Hand off to the reveal phase: keep streaming the target visually
+        // until the typewriter catches up, then the commit effect persists the
+        // bubble.
+        finalizeRef.current = {
+          id: doneMessageId ?? `local-asst-${Date.now()}`,
+          text: buffered,
+        };
+        setPhase("revealing");
+      } else {
+        // A `done` with no text and no crisis (shouldn't happen), or a reply
+        // whose thread is no longer on screen — just go idle.
+        soltarVista();
+        onMessageSent();
+      }
+    } finally {
+      setEnVuelo((s) => {
+        const sin = new Set(s);
+        sin.delete(hilo);
+        return sin;
       });
-      return;
-    }
-    if (resultado === "incierto") {
-      dejarIncierto();
-      return;
-    }
-
-    if (buffered) {
-      // Hand off to the reveal phase: keep streaming the target visually until
-      // the typewriter catches up, then the commit effect persists the bubble.
-      finalizeRef.current = {
-        id: doneMessageId ?? `local-asst-${Date.now()}`,
-        text: buffered,
-      };
-      setPhase("revealing");
-    } else {
-      // A `done` with no text and no crisis (shouldn't happen) — just go idle.
-      setStreamTarget("");
-      setPhase("idle");
-      onMessageSent();
     }
   }, [
     text,
@@ -676,15 +825,21 @@ export function ChatArea({
     onMessageSent,
     scope,
     revisando,
+    ponerError,
+    ponerTexto,
+    entregar,
   ]);
 
   // ─── Revisar un envío cuyo resultado no pudo confirmarse ──────────────────
   //
   // Lee la conversación de verdad —con el acceso del chat— y busca el sobre
-  // cifrado exacto que salió. Las páginas van en orden de creación, así que se
-  // sigue hasta la última: «no aparece» sólo se dice con la conversación leída
-  // ENTERA. Cualquier lectura que falle o se quede a medias responde
-  // `incompleto`, que no demuestra nada, y la revisión puede repetirse.
+  // cifrado exacto que salió. Las páginas van HACIA ATRÁS: la primera son los
+  // mensajes más recientes —donde estará el envío, si se guardó— y cada cursor
+  // es el más antiguo ya leído. En cuanto aparece, lo que falta leer no cambia
+  // la respuesta. «No aparece» sólo se dice con la conversación leída ENTERA.
+  // Cualquier lectura que falle, se quede a medias o traiga páginas que se
+  // solapan responde `incompleto`, que no demuestra nada, y la revisión puede
+  // repetirse.
   const revisar = useCallback(
     async (envio: EnvioPorRevisar) => {
       const hilo = threadId;
@@ -693,7 +848,10 @@ export function ChatArea({
       // antes del margen, ni la conversación entera dice que no está.
       const falta = envio.terminoEn + margenDeRevisionMs - Date.now();
       if (falta > 0) await new Promise((r) => setTimeout(r, falta));
+      // Siempre un tramo CONTIGUO que acaba en el mensaje más reciente: cada
+      // página leída va delante de las anteriores.
       const leidos: EcoMessage[] = [];
+      const vistos = new Set<string>();
       let completa = false;
       let tope = false;
       let sesionTerminada = false;
@@ -716,28 +874,40 @@ export function ChatArea({
           }
           if (!r.res.ok) break;
           const data = (await r.res.json()) as EcoThreadResponse;
-          leidos.push(...data.messages);
+          // Una página que repite lo ya leído no viene de donde se pidió —un
+          // servidor que pagina en otra dirección, por ejemplo—: lo leído deja
+          // de ser un tramo seguido y no acredita nada.
+          if (data.messages.some((m) => vistos.has(m.id))) break;
+          for (const m of data.messages) vistos.add(m.id);
+          leidos.unshift(...data.messages);
           if (!data.hasMore) {
             completa = true;
             break;
           }
-          const ultimo = data.messages.at(-1)?.id;
-          if (!ultimo) break;
-          cursor = ultimo;
+          if (
+            buscarEnvioEco(data.messages, envio.sobre, false) === "encontrado"
+          )
+            break;
+          const masAntiguo = data.messages[0]?.id;
+          if (!masAntiguo) break;
+          cursor = masAntiguo;
         }
       } catch {
         completa = false;
       }
-      // Otro hilo en pantalla: este resultado no es de lo que se ve.
-      if (hiloActual.current !== hilo) return;
       const hallazgo: HallazgoDelEnvioEco = buscarEnvioEco(
         leidos,
         envio.sobre,
         completa,
       );
-      // La lista se sustituye sólo con la conversación ENTERA, y sin perder el
-      // aviso de crisis que se pintó aquí y el servidor aún no devuelve.
-      if (completa) {
+      // Si en pantalla hay otro hilo, la lista y el botón que se ven son de
+      // ése: no se tocan. El resultado va a SU hilo, que lo enseña al volver.
+      const enPantalla = hiloMostrado.current === hilo;
+      // La lista se sustituye por lo leído cuando es la conversación ENTERA o
+      // cuando el envío está en ella —un tramo que acaba en lo más reciente es
+      // lo mismo que muestra una recarga—, sin perder el aviso de crisis que se
+      // pintó aquí y el servidor aún no devuelve.
+      if (enPantalla && (completa || hallazgo === "encontrado")) {
         setMessages((antes) => [
           ...leidos,
           ...antes.filter(
@@ -749,14 +919,12 @@ export function ChatArea({
               ),
           ),
         ]);
-        setHasMore(false);
+        // Si quedó algo más antiguo sin leer, el botón de mensajes anteriores
+        // sigue desde el más antiguo de lo leído.
+        setHasMore(!completa);
       }
-      if (hallazgo === "encontrado") {
-        // Ya consta: el texto que sigue en la caja, si nadie lo tocó, es un
-        // duplicado esperando un Enter.
-        setText((t) => (t === envio.borrador ? "" : t));
-      }
-      setSendError(
+      entregar(
+        hilo,
         hallazgo === "encontrado"
           ? {
               texto: ECO_REVISION_DEL_ENVIO.encontrado,
@@ -777,10 +945,15 @@ export function ChatArea({
                   reingresar: sesionTerminada,
                   revisar: envio,
                 },
+        // Ya consta: el texto que sigue en la caja de ESE hilo, si nadie lo
+        // tocó, es un duplicado esperando un Enter. Cualquier otro texto —uno
+        // más reciente, o el de otro hilo— se queda como está.
+        (t) => (hallazgo === "encontrado" && t === envio.borrador ? "" : t),
       );
-      setRevisando(false);
+      // Otro hilo pudo empezar su propia revisión: la suya no se suelta aquí.
+      if (enPantalla) setRevisando(false);
     },
-    [apiBase, threadId, obtenerAcceso, margenDeRevisionMs],
+    [apiBase, threadId, obtenerAcceso, margenDeRevisionMs, entregar],
   );
 
   const confirmOffer = useCallback(async () => {
@@ -1088,14 +1261,18 @@ function useSmoothReveal(target: string, active: boolean): string {
   const lastRef = useRef(0);
   targetRef.current = target;
 
-  // Reset the buffer whenever we go idle so the next stream starts clean.
+  // Reset the buffer whenever we go idle so the next stream starts clean —
+  // and also when the target is no longer a continuation of what is shown.
+  // Passing from one thread with a reply in flight to another one also busy
+  // never goes idle in between, and without this the second showed the first
+  // one's half-written reply.
   useEffect(() => {
-    if (!active) {
+    if (!active || !target.startsWith(displayedRef.current)) {
       displayedRef.current = "";
       lastRef.current = 0;
       setDisplayed("");
     }
-  }, [active]);
+  }, [active, target]);
 
   useEffect(() => {
     if (!active) return;

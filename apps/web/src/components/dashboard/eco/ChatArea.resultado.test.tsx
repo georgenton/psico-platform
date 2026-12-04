@@ -309,11 +309,12 @@ describe("ChatArea · el servidor guardó y el flujo se cerró sin marcos", () =
     );
   });
 
-  it("sigue las páginas hasta la última, con el cursor de la ÚLTIMA leída", async () => {
+  it("sigue las páginas hacia atrás, con el cursor del MÁS ANTIGUO leído", async () => {
     montar();
     await enviar();
     await screen.findByRole("alert");
     const viejo = { textCiphertext: "otro", textNonce: "otro" };
+    // La primera página es lo más reciente; la siguiente, lo anterior a ella.
     paginas = [
       () =>
         json({
@@ -326,7 +327,7 @@ describe("ChatArea · el servidor guardó y el flujo se cerró sin marcos", () =
     expect(await screen.findByRole("status")).toHaveTextContent(
       ECO_REVISION_DEL_ENVIO.encontrado,
     );
-    expect(leidas[2]).toContain("?cursor=p1-z");
+    expect(leidas[2]).toContain("?cursor=p1-a");
   });
 
   it("una conversación leída a medias no da «no aparece»", async () => {

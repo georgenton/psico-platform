@@ -491,7 +491,13 @@ export interface EcoThreadResponse {
     createdAt: Date;
     lastMessageAt: Date;
   };
+  /**
+   * One page, oldest first. Pages go BACKWARDS: without `?cursor=` this is the
+   * latest page of the thread; with `?cursor=<id>` (the oldest message the
+   * client already holds) it is the page just before it.
+   */
   messages: EcoMessage[];
+  /** Whether there are OLDER messages than the first one in `messages`. */
   hasMore: boolean;
 }
 

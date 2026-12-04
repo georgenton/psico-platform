@@ -4827,6 +4827,79 @@ del ensayo de nivel 4, que es temporal.
 
 ---
 
+### Sesión — 2026-12-04 ✅ COMPLETADA — El hilo de Eco se abre por lo último, y lo que termina tarde vuelve a su hilo
+
+**PR:** [#911](https://github.com/georgenton/psico-platform/pull/911), squash `aa0d8d2b` sobre el HEAD revisado `d2565639` — las dos ejecuciones completas, `push` y `pull_request`, terminadas con sus seis trabajos en verde, Build incluido, **antes** de integrar (15/15)
+**Servido:** **Web primero y después API**, las dos en `aa0d8d2b`, leído del contenedor: Web terminada a las 17:43:33 UTC y API sana a las 17:53 (`ready=true`, 71/71, sin migraciones pendientes ni fallidas). El worker conserva `31c843f4`. Antes de construir: disco al 63 %, ninguna construcción en curso y respaldo del 03-12 correcto; tras la Web, 76 %; tras la API, 87 %
+**Sobre lo servido:** **21 de 22** con la cuenta sintética y ninguna llamada al modelo; lo que falla, abajo
+**Tests (CI de `d2565639`):** PostgreSQL de Eco 12 (6 de paginación) · Web 3285 (120 en el chat de Eco, 13 del cambio de hilo) · API Eco 219 / 1 saltada · móvil Eco 16
+**Mutación:** paginación 9 de 9 · cambio de hilo 24 de 24, ninguna sin aplicar
+
+**La paginación.** `GET /api/eco/threads/:id` ordenaba ascendente: un hilo de
+más de 50 mensajes se abría por el principio y «Mensajes anteriores» traía
+páginas solapadas. Reproducido contra PostgreSQL con 120 mensajes. Ahora la
+primera página son los 50 **más recientes**, el cursor es el más antiguo que el
+cliente ya tiene, y los empates se resuelven por `id` —sin ese desempate el
+cursor se saltó 2 de 120—. «Revisar la conversación» lee hacia atrás y una
+página solapada cuenta como lectura incompleta. El móvil ya asumía este
+contrato. **Se despliega Web antes que API**: al revés, la revisión vieja podía
+duplicar en hilos de 51 a ~69 mensajes.
+
+**Y el cambio de hilo, que pidió el propietario antes de integrar.** `EcoShell`
+no remonta el chat al cambiar de hilo, así que lo que A dejaba en vuelo
+terminaba en un componente que ya enseñaba B. Reproducido con el `ChatArea`
+real, el consumidor SSE real y la cripto real, sin modelo:
+
+- un fallo tardío de A **sustituía el borrador de B** por el texto de A, y su
+  «Revisar» leía B;
+- una página tardía de A **entraba en la lista de B**;
+- la respuesta, las fuentes y la oferta de A aparecían en B, y el aviso de
+  crisis de A se escribía como **fila** de B;
+- una revisión de A que terminaba estando en B **se perdía**.
+
+Ahora cada hilo guarda su texto y su envío sin confirmar al dejarlo, y los
+recupera al volver. Lo que termina para un hilo que no se ve no toca nada
+visible. Un hilo con un envío en vuelo no admite otro, y un resultado tardío no
+pisa un borrador más reciente. **La ayuda de crisis no espera a nada**: sale en
+la pantalla abierta, sea cual sea el hilo; sólo su fila va a su hilo.
+
+La mutación encontró **una fuga más dentro del arreglo**: el revelado de la
+respuesta sólo se vaciaba al quedar inactivo, y pasar de B, ocupado, a A, también
+ocupado, enseñaba en A la respuesta a medias de B. Corregido con su prueba. Dos
+líneas equivalentes de verdad se quitaron en vez de justificarlas.
+
+**Sobre lo servido, y lo que no.** Fixture en staging: dos hilos de la cuenta
+sintética, A con 120 filas de asistente y B con 3, todas marcadas «Prueba
+técnica»; ninguna fila de persona, así que ni la cuota ni el contador de crisis
+se mueven. Comprobado:
+
+- la API devuelve primero 070–119, después 020–069 y por último el principio;
+- la Web abre A con los 50 más recientes, y «Mensajes anteriores» antepone dos
+  veces, sin duplicar, hasta el principio;
+- una página de A retenida en el navegador y soltada estando en B no entra en B;
+- un envío de A cortado en el navegador **antes de llegar al servidor**, y
+  soltado con B abierto y su borrador escrito, deja B intacto —texto, filas y
+  aviso—; al volver a A, su envío sigue sin confirmar con su texto, «Revisar»
+  lee sólo A y dice «todavía no aparece».
+
+Lo que **falla** es anterior a #911 y no se corrige aquí: el último mensaje
+queda **100 px por debajo**, tapado. El hueco coincide con el alto de la franja
+«Para empezar»; lo deducido, no medido, es que esa franja llega después del
+desplazamiento al final y encoge la caja. Arreglarlo pide otra construcción de
+Web con el disco al 87 %, así que queda como tarea aparte. Lo probado sólo en
+aislamiento es el envío que el servidor sí guardó, la respuesta y el aviso de
+crisis tardíos, y la revisión que termina en otro hilo.
+
+**El aviso de crisis, con su límite dicho.** Que la persona **recibió la
+ayuda** no dice que su mensaje **conste en el historial**: el chat cierra el
+intento al llegar el aviso, sin esperar `done`. Con la detección **local**, el
+aviso sale antes de guardar nada y lo que se escribe después tiene un plazo de
+3 s. Con la del **modelo**, el mensaje ya estaba guardado, la fila del aviso
+puede faltar y ese camino no emite `done`. Esta tanda no lo cambia ni retrasa
+el aviso; la propuesta de experiencia va aparte, en la ficha §2.10.
+
+---
+
 ### 🧭 Trabajo vigente — corte del 2026-12-03
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo
@@ -4837,20 +4910,20 @@ sección, manda esta sección.
 
 #### El corte — 2026-12-03, nueve decisiones y un solo procedimiento
 
-|                      |                                                                                                                                                                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Qué se decide**    | **[la ficha](docs/operations/tramo-a-produccion.md) §1** — la **única** lista: **nueve** decisiones, cada una con su recomendación. Lo demás es trabajo mío, verificación o material (§0)                                        |
-| Servido              | API en **`eabe123a`**, Web en **`8f4470e0`** (03-12, #908: Eco distingue un rechazo de un resultado desconocido), worker en **`31c843f4`**, leído del contenedor · compras y terapia cerradas, padrón y destinatarios sin cambio |
-| Procedimiento        | **uno**: el orden es la ficha §5, las decisiones su §1, y el [inventario](docs/operations/inventario-produccion.md) dice qué hace falta en cada paso. El [runbook](docs/deploy/coolify-runbook.md) remite a los dos              |
-| Aceptación estética  | ⬜ tuya, **en curso** (decisión 1). [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y los dos ajustes del 30-11                                               |
-| Nivel 4              | ⬜ gasto **temporal** (decisión 2): propuesta **hasta US$ 15 en total**, no autorizada                                                                                                                                           |
-| Sentry               | ⬜ **condición de producción** (decisión 3): preparado sin DSN; falta la región                                                                                                                                                  |
-| Textos y ayuda       | ⬜ condicionan **el corte**, no sólo la apertura (decisión 5): borradores en Notion, sin publicar                                                                                                                                |
-| Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                               |
-| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, disco al 63 %; **calculado** con esas medidas, cinco recursos más no caben con holgura                                                                                    |
-| Correo de producción | ⬜ **aún sin decidir** (decisión 9); mientras, canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                           |
-| Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                               |
-| Producción           | **No existe como recurso** y no está preparada                                                                                                                                                                                   |
+|                      |                                                                                                                                                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Qué se decide**    | **[la ficha](docs/operations/tramo-a-produccion.md) §1** — la **única** lista: **nueve** decisiones, cada una con su recomendación. Lo demás es trabajo mío, verificación o material (§0)                                                                                        |
+| Servido              | API y Web en **`aa0d8d2b`** (04-12, #911: el hilo de Eco se abre por lo último y lo que termina tarde vuelve a su hilo), worker en **`31c843f4`**, leído del contenedor · compras y terapia cerradas, padrón y destinatarios sin cambio · disco al 87 % hasta la limpieza diaria |
+| Procedimiento        | **uno**: el orden es la ficha §5, las decisiones su §1, y el [inventario](docs/operations/inventario-produccion.md) dice qué hace falta en cada paso. El [runbook](docs/deploy/coolify-runbook.md) remite a los dos                                                              |
+| Aceptación estética  | ⬜ tuya, **en curso** (decisión 1). [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y los dos ajustes del 30-11                                                                                               |
+| Nivel 4              | ⬜ gasto **temporal** (decisión 2): propuesta **hasta US$ 15 en total**, no autorizada                                                                                                                                                                                           |
+| Sentry               | ⬜ **condición de producción** (decisión 3): preparado sin DSN; falta la región                                                                                                                                                                                                  |
+| Textos y ayuda       | ⬜ condicionan **el corte**, no sólo la apertura (decisión 5): borradores en Notion, sin publicar                                                                                                                                                                                |
+| Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                                                                               |
+| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, disco al 63 %; **calculado** con esas medidas, cinco recursos más no caben con holgura                                                                                                                                    |
+| Correo de producción | ⬜ **aún sin decidir** (decisión 9); mientras, canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                                                                           |
+| Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                                                                               |
+| Producción           | **No existe como recurso** y no está preparada                                                                                                                                                                                                                                   |
 
 > **Lo que esta tanda NO hace.** No contrata, no activa avisos ni Sentry, no abre
 > B ni cobros, no invita, no publica contenido editorial y no declara producción.

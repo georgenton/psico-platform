@@ -1,5 +1,16 @@
 # @psico/api-client
 
+## 0.5.3
+
+### Patch Changes
+
+- aa0d8d2: Documenta cómo se pagina un hilo de Eco: la primera página de
+  `GET /api/eco/threads/:id` son los mensajes más recientes, `cursor` es el más
+  antiguo que ya tienes y `hasMore` dice si quedan más antiguos. Sin cambios de
+  forma: `EcoThreadResponse` y `ecoApi.getThread` siguen igual.
+- Updated dependencies [aa0d8d2]
+  - @psico/types@0.16.1
+
 ## 0.5.2
 
 ### Patch Changes

@@ -4900,6 +4900,48 @@ el aviso; la propuesta de experiencia va aparte, en la ficha §2.10.
 
 ---
 
+### Sesión — 2026-12-08 ✅ COMPLETADA — El chat de Eco, pegado al final y con la revisión en su conversación
+
+**PR:** [#912](https://github.com/georgenton/psico-platform/pull/912) versión, squash `3c909c0e` · [#913](https://github.com/georgenton/psico-platform/pull/913) documentación, `c2df0db0` · [#914](https://github.com/georgenton/psico-platform/pull/914) pegado al final, `006c946a` · [#915](https://github.com/georgenton/psico-platform/pull/915) revisión por conversación, `d93e4a5f`. Antes de cada una, su HEAD comprobado y todas sus ejecuciones terminadas, Build incluido; ninguna otra sesión había integrado nada desde el 04-12
+**Release:** el de `3c909c0e`, Full CI y Changesets en verde: «No unpublished projects to publish». `@psico/types` 0.16.1 y `@psico/api-client` 0.5.3 siguen privados, sin etiqueta ni GitHub Release
+**Servido:** **sólo la Web**, en `d93e4a5f`, con #914 y #915 en una construcción (16:17:12–16:25:02 UTC). API en `aa0d8d2b` y worker en `31c843f4`, sin reconstruir. Antes de construir: la limpieza diaria terminada y nada ejecutándola, disco al 63 % con 36 GB libres, ninguna construcción en curso y la Web `aa0d8d2b` disponible para volver; después, 76 % con 24 GB libres, y `aa0d8d2b` sigue ahí
+**Sobre lo servido:** **10 de 10**, sólo la comprobación que faltaba en #911 y sus dos controles, con la cuenta sintética y ninguna llamada al modelo. El mismo guion sobre `aa0d8d2b`, antes de desplegar, dio 8 de 10: las dos que fallaron son el defecto. El 21 de 22 del 04-12 queda como histórico; la batería de #911 **no** se repitió
+**Tests:** Web 3294 (+9: 7 de pegado al final y 2 de la revisión), 129 en `dashboard/eco`
+**Mutación:** pegado al final 11 de 11 · revisión por conversación 8 de 8, ninguna sin aplicar
+
+**Pegado al final (#914).** Al abrir un hilo largo, el último mensaje quedaba
+**100 px tapado**. Medido en staging: «Para empezar» llega unos 500 ms después de
+la conversación y encoge la caja de 598 a 498 px **después** de que el chat bajó
+al final, y ningún efecto volvía a correr porque la lista no cambió. Un
+`ResizeObserver` vuelve al final si la persona estaba al final —con 24 px de
+holgura— **con el alto de antes** del cambio; si había subido a leer, no la
+mueve. No se deduce del evento `scroll`: medido en Chromium, el aviso de tamaño
+puede llegar antes que ese evento, que además mide la caja ya encogida.
+
+**Cómo se comprobó sobre lo servido.** El orden natural varía: en una apertura,
+la franja llegó antes que la conversación y no había defecto que ver. Por eso el
+navegador **retiene** las sugerencias hasta que A está al final y sólo entonces
+las suelta: la caja pasa de 598 a 498 px y la última fila se ve entera (hueco 0;
+sobre `aa0d8d2b`, 100). Quien había subido a leer no se mueve —misma posición y
+misma fila—, y «Mensajes anteriores» deja la fila que se leía donde estaba (74 →
+73 px). Guion y capturas en `~/.psico-ops/servido-2026-12-08/`.
+
+**La revisión, de su conversación (#915).** Pedido por el propietario antes de
+desplegar: en A hay un envío incierto y se pulsa «Revisar la conversación» con la
+lectura pendiente; se pasa a B y se escribe; se vuelve a A antes de que termine.
+**Reproducido en aislamiento** con el chat real, el consumidor SSE real y la
+cripto real, sin modelo: al volver a A, «Revisando…» había desaparecido, la caja
+estaba activa y **Enter enviaba otra petición a A**. La revisión era un único
+sí/no que el cambio de conversación apagaba. Ahora se lleva por conversación,
+como los envíos en vuelo: A sigue diciendo «Revisando…», conserva su borrador y
+Enter no envía; B se usa con normalidad; la lectura resuelve sólo el envío de A.
+Esto se probó en aislamiento, **no** sobre lo servido.
+
+**Lo que no cambia:** paginación, identidad, cuotas, cifrado, crisis y el aviso
+de crisis —su propuesta de experiencia sigue aparte, en la ficha §2.10—.
+
+---
+
 ### 🧭 Trabajo vigente — corte del 2026-12-03
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo
@@ -4910,20 +4952,20 @@ sección, manda esta sección.
 
 #### El corte — 2026-12-03, nueve decisiones y un solo procedimiento
 
-|                      |                                                                                                                                                                                                                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Qué se decide**    | **[la ficha](docs/operations/tramo-a-produccion.md) §1** — la **única** lista: **nueve** decisiones, cada una con su recomendación. Lo demás es trabajo mío, verificación o material (§0)                                                                                        |
-| Servido              | API y Web en **`aa0d8d2b`** (04-12, #911: el hilo de Eco se abre por lo último y lo que termina tarde vuelve a su hilo), worker en **`31c843f4`**, leído del contenedor · compras y terapia cerradas, padrón y destinatarios sin cambio · disco al 87 % hasta la limpieza diaria |
-| Procedimiento        | **uno**: el orden es la ficha §5, las decisiones su §1, y el [inventario](docs/operations/inventario-produccion.md) dice qué hace falta en cada paso. El [runbook](docs/deploy/coolify-runbook.md) remite a los dos                                                              |
-| Aceptación estética  | ⬜ tuya, **en curso** (decisión 1). [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y los dos ajustes del 30-11                                                                                               |
-| Nivel 4              | ⬜ gasto **temporal** (decisión 2): propuesta **hasta US$ 15 en total**, no autorizada                                                                                                                                                                                           |
-| Sentry               | ⬜ **condición de producción** (decisión 3): preparado sin DSN; falta la región                                                                                                                                                                                                  |
-| Textos y ayuda       | ⬜ condicionan **el corte**, no sólo la apertura (decisión 5): borradores en Notion, sin publicar                                                                                                                                                                                |
-| Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                                                                               |
-| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, disco al 63 %; **calculado** con esas medidas, cinco recursos más no caben con holgura                                                                                                                                    |
-| Correo de producción | ⬜ **aún sin decidir** (decisión 9); mientras, canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                                                                           |
-| Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                                                                               |
-| Producción           | **No existe como recurso** y no está preparada                                                                                                                                                                                                                                   |
+|                      |                                                                                                                                                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Qué se decide**    | **[la ficha](docs/operations/tramo-a-produccion.md) §1** — la **única** lista: **nueve** decisiones, cada una con su recomendación. Lo demás es trabajo mío, verificación o material (§0)                                                            |
+| Servido              | Web en **`d93e4a5f`** (08-12, #914 y #915: el chat de Eco sigue al final y la revisión es de su conversación), API en **`aa0d8d2b`**, worker en **`31c843f4`**, leído del contenedor · compras y terapia cerradas, padrón y destinatarios sin cambio |
+| Procedimiento        | **uno**: el orden es la ficha §5, las decisiones su §1, y el [inventario](docs/operations/inventario-produccion.md) dice qué hace falta en cada paso. El [runbook](docs/deploy/coolify-runbook.md) remite a los dos                                  |
+| Aceptación estética  | ⬜ tuya, **en curso** (decisión 1). [La página](https://claude.ai/artifact/56P67k18svei385pZ2Whn3) conserva el conjunto del 24-11, lo posterior aparte y los dos ajustes del 30-11                                                                   |
+| Nivel 4              | ⬜ gasto **temporal** (decisión 2): propuesta **hasta US$ 15 en total**, no autorizada                                                                                                                                                               |
+| Sentry               | ⬜ **condición de producción** (decisión 3): preparado sin DSN; falta la región                                                                                                                                                                      |
+| Textos y ayuda       | ⬜ condicionan **el corte**, no sólo la apertura (decisión 5): borradores en Notion, sin publicar                                                                                                                                                    |
+| Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                                                   |
+| Capacidad            | ⬜ gasto **recurrente** (decisión 8): medido el 03-12, disco al 63 %; **calculado** con esas medidas, cinco recursos más no caben con holgura                                                                                                        |
+| Correo de producción | ⬜ **aún sin decidir** (decisión 9); mientras, canario con la bandeja de QA hasta el corte. La conciliación no autoriza destinatarios ni envíos nuevos                                                                                               |
+| Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                                                   |
+| Producción           | **No existe como recurso** y no está preparada                                                                                                                                                                                                       |
 
 > **Lo que esta tanda NO hace.** No contrata, no activa avisos ni Sentry, no abre
 > B ni cobros, no invita, no publica contenido editorial y no declara producción.

@@ -573,6 +573,114 @@ describe("ChatArea · dos revisiones, una por hilo", () => {
   });
 });
 
+describe("ChatArea · volver a A mientras su revisión sigue", () => {
+  it("A sigue revisando y Enter no reenvía; B se usa con normalidad; el resultado resuelve sólo A", async () => {
+    hilos = { A: conversacion("A", 2), B: conversacion("B", 1) };
+    const vuelo = flujoControlado();
+    envios = [() => vuelo.res];
+    const vista = render(chat("A"));
+    await waitFor(() => expect(filas()).toEqual(esperado("A", 0, 2)));
+    await enviar("mensaje de A");
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    // El servidor lo guardó; el navegador no recibió un solo marco.
+    hilos.A!.push(usuario("A-enviado", enviados[0]!));
+    await act(async () => vuelo.cerrar());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      ECO_ENVIO_INCIERTO,
+    );
+
+    // «Revisar la conversación»: la lectura queda pendiente. Sólo esa: la
+    // recarga de A al volver se sirve normal.
+    let primera = true;
+    retener = (u) => {
+      if (!u.endsWith("/eco/threads/A") || !primera) return false;
+      primera = false;
+      return true;
+    };
+    await userEvent.setup().click(botonRevisar()!);
+    await waitFor(() => expect(retenidas.get("A")).toHaveLength(1));
+
+    // En B se escribe con normalidad, sin rastro de la revisión de A.
+    vista.rerender(chat("B"));
+    await waitFor(() => expect(filas()).toEqual(esperado("B", 0, 1)));
+    expect(caja()).not.toBeDisabled();
+    await escribir("borrador de B");
+    expect(caja().value).toBe("borrador de B");
+    expect(screen.queryByRole("button", { name: /revisando/i })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // De vuelta en A ANTES de que termine la revisión.
+    vista.rerender(chat("A"));
+    await waitFor(() => expect(filas()).toEqual(esperado("A", 0, 2)));
+    // La recarga ya trae el mensaje guardado, aunque la revisión no lo sepa.
+    await within(
+      vista.container.querySelector<HTMLElement>(".overflow-y-auto")!,
+    ).findByText("mensaje de A");
+    expect(caja().value).toBe("mensaje de A");
+    expect(screen.getByRole("button", { name: /revisando/i })).toBeDisabled();
+    // Enter, como lo pulsaría la persona, y también directo sobre la caja.
+    await userEvent.setup().type(caja(), "{Enter}");
+    fireEvent.keyDown(caja(), { key: "Enter" });
+    await asentar();
+    expect(enviados).toHaveLength(1);
+    expect(caja().value).toBe("mensaje de A");
+
+    // Llega la lectura: resuelve el envío de A, y nada más.
+    await act(async () => retenidas.get("A")![0]!(new Response()));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      ECO_REVISION_DEL_ENVIO.encontrado,
+    );
+    expect(caja().value).toBe("");
+    expect(caja()).not.toBeDisabled();
+    expect(enviados).toHaveLength(1);
+
+    // B conserva su borrador y no recibe el resultado de A.
+    vista.rerender(chat("B"));
+    await waitFor(() => expect(caja().value).toBe("borrador de B"));
+    expect(screen.queryByText(ECO_REVISION_DEL_ENVIO.encontrado)).toBeNull();
+  });
+
+  it("si la revisión de A termina estando en B, B sigue igual y al volver A ya no está revisando", async () => {
+    hilos = { A: conversacion("A", 2), B: conversacion("B", 1) };
+    const vuelo = flujoControlado();
+    envios = [() => vuelo.res];
+    const vista = render(chat("A"));
+    await waitFor(() => expect(filas()).toEqual(esperado("A", 0, 2)));
+    await enviar("mensaje de A");
+    await waitFor(() => expect(enviados).toHaveLength(1));
+    await act(async () => vuelo.cerrar());
+    await screen.findByRole("alert");
+
+    let primera = true;
+    retener = (u) => {
+      if (!u.endsWith("/eco/threads/A") || !primera) return false;
+      primera = false;
+      return true;
+    };
+    await userEvent.setup().click(botonRevisar()!);
+    await waitFor(() => expect(retenidas.get("A")).toHaveLength(1));
+
+    vista.rerender(chat("B"));
+    await waitFor(() => expect(filas()).toEqual(esperado("B", 0, 1)));
+    await escribir("borrador de B");
+    // No está guardado: la conversación entera se lee y no aparece.
+    await act(async () => retenidas.get("A")![0]!(new Response()));
+    await asentar();
+    expect(caja()).not.toBeDisabled();
+    expect(caja().value).toBe("borrador de B");
+
+    vista.rerender(chat("A"));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      ECO_REVISION_DEL_ENVIO.ausente,
+    );
+    expect(
+      screen.getByRole("button", { name: /revisar la conversación/i }),
+    ).not.toBeDisabled();
+    expect(caja().value).toBe("mensaje de A");
+    expect(enviados).toHaveLength(1);
+  });
+});
+
 describe("ChatArea · lo que se ve en un hilo no se queda al pasar al otro", () => {
   it("el contexto consultado y la oferta de resonancia de A no aparecen en B", async () => {
     hilos = { A: conversacion("A", 1), B: conversacion("B", 1) };

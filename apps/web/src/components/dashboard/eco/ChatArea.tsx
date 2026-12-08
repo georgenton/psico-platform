@@ -242,8 +242,6 @@ export function ChatArea({
   // Full assistant text accumulated so far (the reveal target).
   const [streamTarget, setStreamTarget] = useState("");
   const [sendError, setSendError] = useState<FalloDeEnvio | null>(null);
-  // Mientras se revisa la conversación tras un resultado incierto.
-  const [revisando, setRevisando] = useState(false);
 
   // ─── Cada hilo con lo suyo ───────────────────────────────────────────────
   //
@@ -270,6 +268,15 @@ export function ChatArea({
   // Los hilos con un envío aún en vuelo. Volver a uno de ellos no deja enviar
   // otro hasta que ése termine.
   const [enVuelo, setEnVuelo] = useState<ReadonlySet<string>>(() => new Set());
+  // Los hilos con una revisión en curso, tras un resultado incierto. Volver a
+  // uno de ellos sigue diciendo «Revisando…» y no deja reenviar hasta que la
+  // revisión termine: reenviar justo entonces es el duplicado que la revisión
+  // existe para evitar. Antes era un único sí/no que el cambio de hilo
+  // apagaba, y al volver a A, Enter enviaba otra vez.
+  const [enRevision, setEnRevision] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const revisando = enRevision.has(threadId);
 
   const ponerTexto = useCallback((ajustar: (t: string) => string) => {
     const siguiente = ajustar(textoRef.current);
@@ -376,7 +383,6 @@ export function ChatArea({
     // la sustituye, y su propio envío pone `finalizeRef` a cero antes de usarlo.)
     setStreamTarget("");
     setPhase("idle");
-    setRevisando(false);
     setLoadingMore(false);
     setLastSources([]);
     setOffer(null);
@@ -882,7 +888,7 @@ export function ChatArea({
   const revisar = useCallback(
     async (envio: EnvioPorRevisar) => {
       const hilo = threadId;
-      setRevisando(true);
+      setEnRevision((s) => new Set(s).add(hilo));
       // El servidor puede seguir escribiendo después de que el navegador se fue:
       // antes del margen, ni la conversación entera dice que no está.
       const falta = envio.terminoEn + margenDeRevisionMs - Date.now();
@@ -989,8 +995,12 @@ export function ChatArea({
         // más reciente, o el de otro hilo— se queda como está.
         (t) => (hallazgo === "encontrado" && t === envio.borrador ? "" : t),
       );
-      // Otro hilo pudo empezar su propia revisión: la suya no se suelta aquí.
-      if (enPantalla) setRevisando(false);
+      // Se suelta la de ESTE hilo, esté o no en pantalla; la de otro sigue.
+      setEnRevision((s) => {
+        const siguiente = new Set(s);
+        siguiente.delete(hilo);
+        return siguiente;
+      });
     },
     [apiBase, threadId, obtenerAcceso, margenDeRevisionMs, entregar],
   );

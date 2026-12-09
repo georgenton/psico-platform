@@ -1453,13 +1453,22 @@ Los siete pasos de abajo, tal como se hicieron, con lo que hubo que añadir:
 
 **Tres huecos que el ensayo encontró**, para cerrar antes del siguiente:
 
-1. **La puerta no cubre el push de móvil.** Expo no lleva clave, así que vaciar
-   VAPID no lo apaga. El 09-12 no importó (cero fichas de dispositivo en el
-   respaldo), pero un respaldo con fichas empujaría avisos reales.
-2. **`prisma migrate deploy` sale a `checkpoint.prisma.io`.** Fue la **única**
-   conexión saliente de los tres servicios. `CHECKPOINT_DISABLE=1` la evita.
+1. ✅ **La puerta no cubría el push de móvil — cerrado el mismo 09-12 en
+   [#919](https://github.com/georgenton/psico-platform/pull/919).** Expo no lleva
+   clave, así que vaciar VAPID no lo apagaba. El 09-12 no importó (cero fichas de
+   dispositivo en el respaldo), pero un respaldo con fichas habría empujado avisos
+   reales. Ahora `EXPO_BASE_URL` es una costura y la puerta la exige redirigida.
+2. ✅ **`prisma migrate deploy` salía a `checkpoint.prisma.io` — cerrado en
+   #919.** Fue la **única** conexión saliente de los tres servicios. El script
+   `migrate:deploy` lleva `CHECKPOINT_DISABLE=1`, así que llega a cualquier caja por
+   el `post_deployment_command`, y la puerta lo exige además en el entorno.
 3. **El instalador de Coolify puede no crear el administrador** sin avisar; hay
    que comprobarlo antes de contar con la interfaz.
+
+Reproducido con la forma exacta del entorno de aquel día —las mismas 40
+variables que generó la caja, con los secretos sustituidos—: la puerta anterior
+decía «aislado — 19 comprobaciones»; la de #919 dice «NO aislado — 2 de 21», y las
+dos son estas.
 
 #### El ensayo, preparado para ejecutarse (07-11-2026)
 
@@ -1538,7 +1547,9 @@ proveedor?»**, y se responde distinto según cómo declare el schema cada front
 | Frontera                   | Cómo la declara el schema | Qué exige la puerta hoy                                     |
 | -------------------------- | ------------------------- | ----------------------------------------------------------- |
 | Resend                     | opcional                  | **vacía** — la app arranca sin ella                         |
-| VAPID ×3                   | opcionales                | **vacías**                                                  |
+| VAPID ×3 (push web)        | opcionales                | **vacías**                                                  |
+| Push de móvil (Expo)       | **sin credencial**        | `EXPO_BASE_URL` a un sustituto autorizado (#919)            |
+| Chequeo de Prisma          | —                         | `CHECKPOINT_DISABLE=1`, por valor (#919)                    |
 | Modelo (`ANTHROPIC_*`)     | **requerida**             | centinela **y** `ANTHROPIC_BASE_URL` fuera del proveedor    |
 | Embeddings (`VOYAGE_*`)    | **requerida**             | centinela **y** `VOYAGE_BASE_URL` fuera del proveedor       |
 | Transcripción (`OPENAI_*`) | **requerida** por refine  | centinela **y** `OPENAI_BASE_URL` fuera del proveedor       |
@@ -1559,16 +1570,23 @@ staging** y registraría sus planificadores encima de los vivos. Medido en el en
 de abajo: el worker dejó **81 claves y 12 colas**. En el Redis vivo, eso no es una
 prueba.
 
-##### Las cuatro costuras de destino
+##### Las cinco costuras de destino
 
-Tres existían o eran gratis; la cuarta y la quinta se añadieron aquí.
+Dos existían o eran gratis; `OPENAI_BASE_URL` y `R2_ENDPOINT` se añadieron en
+#831, y `EXPO_BASE_URL` en #919, tras el ensayo del 09-12.
 
-| Variable             | Dónde                                    | Ausente significa              |
-| -------------------- | ---------------------------------------- | ------------------------------ |
-| `ANTHROPIC_BASE_URL` | nativa del SDK, ningún código nuestro    | el destino del proveedor       |
-| `VOYAGE_BASE_URL`    | `EmbeddingService` (ya existía)          | el destino del proveedor       |
-| `OPENAI_BASE_URL`    | `WhisperProvider.endpoint()` (**nueva**) | `https://api.openai.com`       |
-| `R2_ENDPOINT`        | `StorageService` (**nueva**)             | el derivado de `R2_ACCOUNT_ID` |
+| Variable             | Dónde                                              | Ausente significa              |
+| -------------------- | -------------------------------------------------- | ------------------------------ |
+| `ANTHROPIC_BASE_URL` | nativa del SDK, ningún código nuestro              | el destino del proveedor       |
+| `VOYAGE_BASE_URL`    | `EmbeddingService` (ya existía)                    | el destino del proveedor       |
+| `OPENAI_BASE_URL`    | `WhisperProvider.endpoint()` (#831)                | `https://api.openai.com`       |
+| `R2_ENDPOINT`        | `StorageService` (#831)                            | el derivado de `R2_ACCOUNT_ID` |
+| `EXPO_BASE_URL`      | `PushService.expoEndpoint()` (#919, push de móvil) | `https://exp.host`             |
+
+Expo es la única frontera **sin credencial**: no hay clave que vaciar ni que
+marcar con el centinela, así que la costura es su única guarda. El push web no
+tiene costura posible —su destino sale de cada suscripción restaurada— y por eso
+se apaga vaciando VAPID.
 
 Las dos nuevas son opcionales y **su ausencia no cambia nada**: es la mitad que
 importa, porque ninguna caja desplegada las declara y por esta costura se BORRAN
@@ -1581,8 +1599,8 @@ resolviendo `bucket.127.0.0.1`.
 ##### La puerta, que se ejecuta antes de arrancar nada
 
 [`scripts/rehearsal-isolation-check.mjs`](../../scripts/rehearsal-isolation-check.mjs)
-comprueba **19 condiciones** y **falla cerrado**: si no puede afirmar que algo está
-aislado, dice que no lo está.
+comprueba **21 condiciones** (19 hasta #919) y **falla cerrado**: si no puede
+afirmar que algo está aislado, dice que no lo está.
 
 ```bash
 node scripts/rehearsal-isolation-check.mjs \
@@ -1662,14 +1680,48 @@ sirve para el ensayo. Esto no obliga a redesplegarlo: su operación actual no us
 ninguna de las dos variables, y no se reconstruye un servicio sano para igualar un
 SHA. Lo que obliga es a **no tomarlo prestado** para el ensayo por inercia.
 
-Y hay **trinquete** (`apps/api/src/jobs/rehearsal-isolation.spec.ts`, 43 pruebas):
-recorre los procesadores de verdad, **sigue un salto** a los servicios que inyectan
-y exige que la puerta cubra cada familia de efecto encontrada. Para las fronteras
-requeridas la guarda que se exige es **la costura de destino**, no la clave: la
-clave no se puede vaciar sin impedir el arranque, así que lo que de verdad protege
-es a dónde apunta el cliente. Verificado por mutación: un procesador nuevo que
-llame a Stripe rompe la prueba con el nombre del archivo, y quitar una guarda de la
-puerta también.
+> **Y desde #919, lo mismo con `EXPO_BASE_URL`** (2026-12-09). Una imagen
+> anterior la ignora en silencio: la puerta pasaría —lee el fichero, no el
+> binario— y el push de móvil saldría hacia Expo. Y conviene notar **quién** lo
+> manda: el worker, por `inactive-nudge` y `weekly-digest`. Así que el próximo
+> ensayo necesita imágenes de **API y worker** construidas desde un commit que
+> contenga #919. Las que sirve staging hoy (API `aa0d8d2b`, worker `31c843f4`, las
+> mismas del ensayo del 09-12) son anteriores. Tampoco obliga a redesplegarlas:
+> en staging la variable no se usa. La comprobación de arriba pasa a buscar las
+> tres:
+>
+> ```bash
+> docker run --rm --entrypoint sh <imagen> -c \
+>   'grep -c "R2_ENDPOINT\|OPENAI_BASE_URL\|EXPO_BASE_URL" dist/config/env.schema.js'
+> ```
+>
+> `CHECKPOINT_DISABLE` no necesita imagen nueva para la puerta —se exige en el
+> entorno—, pero el script `migrate:deploy` que lo lleva por sí mismo sí viaja en
+> la imagen de la API.
+
+Y hay **trinquete** (`apps/api/src/jobs/rehearsal-isolation.spec.ts`, 53 pruebas
+desde #919): recorre los procesadores de verdad, **sigue un salto** a los servicios
+que inyectan y exige que la puerta cubra cada familia de efecto encontrada. Para las
+fronteras requeridas la guarda que se exige es **la costura de destino**, no la
+clave: la clave no se puede vaciar sin impedir el arranque, así que lo que de verdad
+protege es a dónde apunta el cliente. Verificado por mutación: un procesador nuevo
+que llame a Stripe rompe la prueba con el nombre del archivo, y quitar una guarda de
+la puerta también.
+
+> **Lo que #919 cambió del trinquete, y por qué.** El hueco de Expo pasó por él
+> por dos razones, y las dos se cierran:
+>
+> - **Una familia, una guarda.** «push» tenía VAPID y nada más, y el push sale por
+>   **dos** transportes. Ahora cada transporte se declara con la suya
+>   (`TRANSPORTES_PUSH`), y una prueba falla si `PushService` gana una llamada
+>   saliente o un paquete nuevo sin declararlo.
+> - **Se preguntaba por texto.** La guarda contaba como vigilada si su nombre
+>   aparecía en la fuente de la puerta, y eso lo satisface un comentario: quitar la
+>   comprobación de Expo dejando su nombre en la tabla de fronteras seguía pasando.
+>   Ahora se abre cada guarda —quitándola, y dándole un valor que no es ni vacío ni
+>   sustituto— y se exige que la puerta falle **nombrándola**.
+>
+> 9 mutaciones, 9 muertas, ninguna sin aplicar.
 
 > **Por qué el salto.** `weekly-summary` **no menciona el modelo**: llama a
 > `PatronesService.regenerateWeeklySummary`, y es ese servicio el que llama. Mirar

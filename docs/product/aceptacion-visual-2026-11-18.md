@@ -1,5 +1,11 @@
 # Aceptación visual — material para un visto bueno o una lista de cambios
 
+> **Cerrada el 2026-12-09.** Jorge Quizamanchuro: «Aceptación visual de
+> FeelVerse (46878ca5, 24 nov 2026): Acepto el conjunto.» El material es el del
+> 24-11 (Web `46878ca5`); la decisión, del 09-12. Este documento queda como
+> registro de cómo se llegó a ella y de las diez decisiones cerradas. Detalle en
+> [la ficha §2.1](../operations/tramo-a-produccion.md).
+
 > **Qué es esto.** Las pantallas vigentes, **en el orden en que una persona
 > conoce el producto**, para que puedas decir «adelante» o «esto cambia».
 > Recorrido el **2026-11-18** sobre lo que sirve staging hoy: Web `a1448207`,
@@ -339,5 +345,6 @@ quedó en «existe» sin preguntar quién puede reproducirlo.
 
 La **aceptación estética** sigue siendo tuya: lo medido aquí y en octubre es
 tipografía, contraste y qué dice cada pantalla, no si el conjunto te gusta.
+_(Así era el 18-11. La aceptación estética se dio el 09-12.)_
 Y el **audio editorial definitivo sigue sin existir** — la demostración de
 52 s detrás de Pro no lo sustituye.

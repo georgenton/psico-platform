@@ -5,6 +5,15 @@
 > [runbook §4](../deploy/coolify-runbook.md), y qué cambia respecto a la lista
 > anterior está en §8.
 >
+> **Decisión del 2026-12-09: la aceptación visual está CERRADA.** Jorge
+> Quizamanchuro, el 9 de diciembre de 2026 (America/Guayaquil): «Aceptación
+> visual de FeelVerse (46878ca5, 24 nov 2026): Acepto el conjunto.» `46878ca5` y
+> el 24-11 identifican el **material** aceptado; el 09-12 es la fecha **de la
+> decisión**. Con ella se cierran la **decisión 1** y la **puerta 1**. Quedan
+> ocho decisiones abiertas, con su mismo número (§1). Lo que las líneas de abajo
+> dicen sobre la aceptación, «en curso» o «sigue pendiente», es lo que valía en
+> su fecha. Qué cambia, en §8.
+>
 > **Actualizado el 2026-11-30.** La revisión estética está **en curso**. Jorge
 > pidió y autorizó dos ajustes de texto en «Privacidad del Diario y de Eco», y
 > están servidos en Web `5bd79785` (#902). La aceptación del conjunto sigue
@@ -20,7 +29,7 @@
 > describen **un solo procedimiento**: el orden es §5, las decisiones son §1 y el
 > inventario dice qué hace falta en cada paso. Las decisiones pasan de **siete a
 > nueve** —capacidad (8) y correo de producción (9)— y ninguna se repite; lo que
-> cambia está en §8.
+> cambió entonces está en §9.
 >
 > **Y en la web, el 03-12:** un envío a Eco que se corta después de guardarse ya
 > no se da por no enviado (#908, Web `8f4470e0`, §2.10).
@@ -41,8 +50,8 @@ Nada está en dos a la vez.
 | Cajón                                       | Qué hay dentro                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **1 · Corregido y servido en staging**      | los catorce ajustes y la ayuda pública (24-11) · la llave del Diario cuando cambia la cuenta, Terapia sin oferta de demostración, la baja con fecha y cancelación, el cambio de correo retirado, los interruptores sin efecto retirados, la exportación dicha como es, los recursos de ayuda con su fuente, el aviso de crisis que sale primero, la entrada al historial de terapia y la identidad de la pestaña pendiente hasta confirmarse (25-11, §2.9) · el chat web de Eco renueva su acceso (02-12), distingue un rechazo de un resultado desconocido (03-12), abre el hilo por lo último y deja cada hilo con lo suyo (04-12), y sigue al final con la revisión en su conversación (08-12, §2.10) |
-| **2 · Verificaciones pendientes**           | reversión a una imagen anterior y recuperación completa (§3) · un evento real en Sentry (§2.3) · el **transporte de Eco en el móvil**, antes de distribuir la app (§2.10) · la aceptación estética, que cierra mirar el resultado                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| **3 · Decisiones tuyas**                    | las nueve de §1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| **2 · Verificaciones pendientes**           | reversión a una imagen anterior y recuperación completa (§3) · un evento real en Sentry (§2.3) · el **transporte de Eco en el móvil**, antes de distribuir la app (§2.10)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **3 · Decisiones tuyas**                    | las de §1: la 1, cerrada el 09-12; quedan **ocho**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | **4 · Contenido o documentación que falta** | los datos para los textos públicos (§2.7) · quién responde por las líneas de ayuda (§2.8) · las otras dos obras y el primer audio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | **5 · Ejecución operativa para producción** | §5. Producción no existe como recurso                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
@@ -51,22 +60,23 @@ cerradas**.
 
 ## 1 · Las decisiones
 
-**Nueve necesitan tu intervención, y es la única lista.** Las siete de antes
-conservan su número; la 8 y la 9 salieron al conciliar el inventario de producción
-(2026-12-03). Ninguna está autorizada por estar escrita aquí: una recomendación es
-una propuesta.
+**Son nueve, y es la única lista.** La **1 está cerrada desde el 2026-12-09**;
+las otras **ocho** necesitan tu intervención. Ninguna se renumera: las siete de
+antes conservan su número, y la 8 y la 9 salieron al conciliar el inventario de
+producción (2026-12-03). Ninguna está autorizada por estar escrita aquí: una
+recomendación es una propuesta. Cerrar la 1 no autoriza ninguna de las demás.
 
-| #   | Qué hay que decidir                                         | Lo que ya existe                                                                                                              | Recomendación                                                                                                                                                                      | Qué permite hacer                                                             | Afecta                                   |
-| --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
-| 1   | **Aceptación estética** del resultado                       | revisión **en curso**: dos ajustes pedidos el 30-11 y servidos (#902). No hay «acepto el conjunto»                            | mirar la página y, si te convence, «acepto el conjunto»                                                                                                                            | cerrar la puerta 1                                                            | producción                               |
-| 2   | **Ensayo de recuperación (nivel 4)** — gasto **temporal**   | ninguna autorización; la cifra es una propuesta (§2.2)                                                                        | autorizar **hasta US$ 15 en total**, todo incluido                                                                                                                                 | una instancia de 24 h, su evidencia y el cierre; cierra la puerta 7           | producción                               |
-| 3   | **Sentry**: la región                                       | preparado y servido sin DSN (#881, #890). **Es condición de producción**: no consta ninguna decisión que lo vuelva opcional   | organización de Syntavera, región **Unión Europea**: el evento ya sale sin datos personales y así queda bajo el régimen más estricto. No se cambia después                         | dos proyectos, los DSN y cinco eventos controlados (§5, orden 4)              | producción                               |
-| 4   | **Aviso de respaldo**: destino y alcance                    | ninguna autorización; propuesta en §2.4                                                                                       | `soporte@syntavera.dev`, seis avisos, sabiendo que es de todo el servidor                                                                                                          | canal en Coolify y prueba de recepción                                        | producción, y staging con él             |
-| 5   | **Quién responde** por los textos públicos y por la ayuda   | borradores de privacidad, términos y contacto en Notion, **sin publicar**; recursos de ayuda con su fuente (§2.7, §2.8)       | los datos de §2.7 y una persona que valide los recursos de §2.8                                                                                                                    | revisión profesional y páginas públicas; sin esto **no hay corte** (§5, 13)   | el **corte de producción** y la apertura |
-| 6   | **Piloto B**                                                | propuesta completa en [piloto §8](../product/piloto-minimo.md)                                                                | sí: tres personas, de una en una, dos semanas cada una                                                                                                                             | nada hasta la 7                                                               | piloto                                   |
-| 7   | **Primera persona** y el envío a su dirección               | ninguna; no se deduce de la 6                                                                                                 | después de la 6                                                                                                                                                                    | los siete pasos de [la incorporación](piloto-b-primera-incorporacion.md)      | piloto                                   |
-| 8   | **Capacidad para producción** — gasto **recurrente**        | §4 la pedía «antes de los recursos» sin cifra ni propuesta; ninguna autorización                                              | **un servidor aparte para producción**, del tamaño del actual (VPS-3: 6 vCore, 12 GB, 100 GB), «desde US$ 12,32/mes» en la lista de OVH; el precio final lo dice el pedido (§2.11) | crear los cinco recursos de producción (§5, orden 9)                          | producción                               |
-| 9   | **Correo de producción**: a quién se escribe desde el corte | **ninguna decisión tuya.** La regla del código (#862) y una frase de esta ficha (#876) lo daban por elegido; lo corrige §2.12 | canario con la bandeja de QA hasta validar; **en el corte**, escribir a cada cuenta (`EMAIL_ALLOWLIST` ausente) para que verificar y recuperar la contraseña funcionen             | arrancar el worker con correo y, en el corte, que el correo llegue a la gente | el **corte de producción**               |
+| #   | Qué hay que decidir                                                 | Lo que ya existe                                                                                                                          | Recomendación                                                                                                                                                                      | Qué permite hacer                                                             | Afecta                                   |
+| --- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
+| 1   | ~~**Aceptación estética** del resultado~~ — ✅ **CERRADA el 09-12** | **aceptada**: «Aceptación visual de FeelVerse (46878ca5, 24 nov 2026): Acepto el conjunto.» Material del 24-11, decisión del 09-12 (§2.1) | —                                                                                                                                                                                  | ✅ puerta 1 cerrada                                                           | producción                               |
+| 2   | **Ensayo de recuperación (nivel 4)** — gasto **temporal**           | ninguna autorización; la cifra es una propuesta (§2.2)                                                                                    | autorizar **hasta US$ 15 en total**, todo incluido                                                                                                                                 | una instancia de 24 h, su evidencia y el cierre; cierra la puerta 7           | producción                               |
+| 3   | **Sentry**: la región                                               | preparado y servido sin DSN (#881, #890). **Es condición de producción**: no consta ninguna decisión que lo vuelva opcional               | organización de Syntavera, región **Unión Europea**: el evento ya sale sin datos personales y así queda bajo el régimen más estricto. No se cambia después                         | dos proyectos, los DSN y cinco eventos controlados (§5, orden 4)              | producción                               |
+| 4   | **Aviso de respaldo**: destino y alcance                            | ninguna autorización; propuesta en §2.4                                                                                                   | `soporte@syntavera.dev`, seis avisos, sabiendo que es de todo el servidor                                                                                                          | canal en Coolify y prueba de recepción                                        | producción, y staging con él             |
+| 5   | **Quién responde** por los textos públicos y por la ayuda           | borradores de privacidad, términos y contacto en Notion, **sin publicar**; recursos de ayuda con su fuente (§2.7, §2.8)                   | los datos de §2.7 y una persona que valide los recursos de §2.8                                                                                                                    | revisión profesional y páginas públicas; sin esto **no hay corte** (§5, 13)   | el **corte de producción** y la apertura |
+| 6   | **Piloto B**                                                        | propuesta completa en [piloto §8](../product/piloto-minimo.md)                                                                            | sí: tres personas, de una en una, dos semanas cada una                                                                                                                             | nada hasta la 7                                                               | piloto                                   |
+| 7   | **Primera persona** y el envío a su dirección                       | ninguna; no se deduce de la 6                                                                                                             | después de la 6                                                                                                                                                                    | los siete pasos de [la incorporación](piloto-b-primera-incorporacion.md)      | piloto                                   |
+| 8   | **Capacidad para producción** — gasto **recurrente**                | §4 la pedía «antes de los recursos» sin cifra ni propuesta; ninguna autorización                                                          | **un servidor aparte para producción**, del tamaño del actual (VPS-3: 6 vCore, 12 GB, 100 GB), «desde US$ 12,32/mes» en la lista de OVH; el precio final lo dice el pedido (§2.11) | crear los cinco recursos de producción (§5, orden 9)                          | producción                               |
+| 9   | **Correo de producción**: a quién se escribe desde el corte         | **ninguna decisión tuya.** La regla del código (#862) y una frase de esta ficha (#876) lo daban por elegido; lo corrige §2.12             | canario con la bandeja de QA hasta validar; **en el corte**, escribir a cada cuenta (`EMAIL_ALLOWLIST` ausente) para que verificar y recuperar la contraseña funcionen             | arrancar el worker con correo y, en el corte, que el correo llegue a la gente | el **corte de producción**               |
 
 **No son decisiones, y son trabajo mío** —con el insumo que se dice, cuando toque—:
 Stripe en **modo prueba** mientras las compras estén cerradas (tu sesión de Stripe para
@@ -84,21 +94,39 @@ audio. Se deciden cuando quieras moverlos. **El transporte de Eco en el móvil**
 queda en su frente, antes de distribuir la app (§2.10).
 
 Las autorías, la sinopsis de _EEC_, la nota de C01, la publicación de las cinco
-microguías, las diez decisiones visuales y **la retirada de Terapia** están
-decididas y no se preguntan otra vez. **B cuenta una sola vez**, en las filas 6 y 7.
+microguías, las diez decisiones visuales, **la retirada de Terapia** y, desde el
+09-12, **la aceptación visual del conjunto** están decididas y no se preguntan
+otra vez. **B cuenta una sola vez**, en las filas 6 y 7.
 El acceso con Google queda fuera de la primera versión sin que haya que decidir
 nada.
 
 ## 2 · Cada una, con lo que hace falta para decidir
 
-### 2.1 · Aceptación estética
+### 2.1 · Aceptación estética — ✅ CERRADA el 2026-12-09
 
-**→ [Las pantallas, para mirarlas y responder](https://claude.ai/artifact/56P67k18svei385pZ2Whn3)**
-— página privada. Conserva el conjunto del 24-11, capturado sobre Web `46878ca5`, y
+**La decisión, como Jorge la dio:**
+
+> «Aceptación visual de FeelVerse (46878ca5, 24 nov 2026): Acepto el conjunto.»
+> — Jorge Quizamanchuro, 9 de diciembre de 2026, America/Guayaquil.
+
+| Qué                  | Valor                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Material aceptado    | el conjunto capturado el **24-11-2026** sobre Web **`46878ca5`**, en [la página de aceptación](https://claude.ai/artifact/56P67k18svei385pZ2Whn3)                                                                        |
+| Fecha de la decisión | **09-12-2026**. No es la fecha del material                                                                                                                                                                              |
+| Qué cierra           | la **decisión 1** y la **puerta 1** del runbook, cuya parte visual era lo único pendiente. Los recorridos funcionales ya estaban comprobados, y la recuperación de cuenta por correo, aceptada el 19-11 (runbook §2.5.1) |
+| Qué incluye          | los dos ajustes de texto que pidió el 30-11 en «Privacidad del Diario y de Eco» (#902). Ya estaban implementados y aceptados técnicamente; no hay que aprobarlos uno por uno                                             |
+| Qué no es            | no es una prueba nueva. Los arreglos posteriores del chat (#905, #908, #911, #914, #915) conservan su propia evidencia (§2.10), y esta decisión no repite ni amplía ninguna                                              |
+| Qué no autoriza      | contratar, abrir producción, ampliar el piloto, invitar, enviar correo a nadie más, publicar contenido editorial ni abrir cobros. Cada una conserva su decisión                                                          |
+
+No se vuelve a encargar: la aceptación estética deja de ser un bloqueo. Lo que
+sigue de esta sección es el antecedente de cómo se llegó a ella.
+
+**→ [Las pantallas](https://claude.ai/artifact/56P67k18svei385pZ2Whn3)** —
+página privada. Conserva el conjunto del 24-11, capturado sobre Web `46878ca5`, y
 enseña **aparte** lo que cambió después, capturado el 25-11 sobre Web y API
-`eabe123a`, worker `31c843f4`. Abajo está «acepto el conjunto».
+`eabe123a`, worker `31c843f4`.
 
-**Revisión en curso — 30-11.** Jorge revisó el asunto 1, «Privacidad del Diario
+**Revisión en curso — 30-11** _(antecedente)_. Jorge revisó el asunto 1, «Privacidad del Diario
 y de Eco», y pidió dos ajustes de texto. Es una respuesta válida aunque no la dejó
 como comentario en la página. **No es la aceptación del conjunto.**
 
@@ -143,6 +171,48 @@ once pantallas iban pegados a la derecha; el aviso de la caja de Eco se cortaba;
 «Es lo último que leíste» aparecía bajo el capítulo que aún no se ha leído.
 
 ### 2.2 · Ensayo completo de recuperación — nivel 4
+
+**Estado al 2026-12-09: listo para ejecutarse.** Falta tu autorización de gasto y
+tu sesión de OVH. Es el siguiente paso recomendado. Comprobado hoy, sólo leyendo:
+
+| Comprobación                                                    | Resultado                                                                                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Precio en la lista mundial de OVH (US$, sin impuestos), releído | `d2-8` a **US$ 0,0439/h** (US$ 24,31/mes) e IPv4 `/32` a **US$ 0,00319/h** (~US$ 2,33/mes). Igual que el 23-11. La página sigue anunciando US$ 200 de crédito de prueba         |
+| El respaldo que se restauraría                                  | 14 volcados diarios en R2, del 26-11 al 09-12, todos `success` en Coolify. El último es del 09-12 a las 05:00 UTC, 1,34 MB                                                      |
+| Que se llegue a él **sin el servidor**                          | desde el Mac, con las credenciales del almacén de ops: los 14 listados y la cabecera de cada uno leída, con su fecha de creación correcta. No se descargó ningún volcado entero |
+| Las claves que una caja nueva no hereda                         | las tres destructivas, fuera de la caja; verificadas por hash el 06-11 y no vueltas a comprobar hoy                                                                             |
+| La puerta de aislamiento                                        | `scripts/rehearsal-isolation-check.mjs`, 19 condiciones; ejecutable desde el 09-11 (runbook §3)                                                                                 |
+
+> Una primera lectura mía dio 7 volcados en días alternos. El error estaba en
+> cómo yo analizaba la respuesta de R2, no en el respaldo. Corregido el
+> analizador, salen 14 de 14, y cada cabecera dice su día.
+
+**Lo que se recupera y cómo se comprueba.** Lo que se reconstruye es staging entero
+en una caja nueva, con los tres servicios en los commits servidos hoy: API
+`aa0d8d2b`, Web `d93e4a5f` y worker `31c843f4`. Se parte del último volcado de R2
+y del entorno aislado de la puerta. Se da por recuperado sólo con cinco hechos:
+
+1. La puerta de aislamiento, 19 de 19, antes de arrancar nada.
+2. `pg_restore` termina con `rc=0`.
+3. `ready=true`, 71 de 71 migraciones y `pending` y `failed` vacíos.
+4. Una cuenta sintética entra y abre un capítulo.
+5. Esa cuenta lee el Diario cifrado.
+
+**Lo que falta, y nada más:**
+
+1. **Tu autorización**, con el importe: «autorizo el ensayo de nivel 4 hasta
+   US$ 15 en total». Este máximo es una propuesta: la aceptación visual no lo
+   autoriza.
+2. **Tu sesión de OVH**, para activar el proyecto de Public Cloud con **tu**
+   método de pago y, si aplica, el crédito de prueba. Yo no introduzco datos de
+   pago.
+3. **El acceso a la caja.** Hay dos maneras, y eliges una:
+   - creas tú la instancia `d2-8` en BHS5 con la parte pública de una clave SSH
+     temporal que genero para el ensayo;
+   - me autorizas a crearla desde tu sesión, después de ver el pedido con su
+     total.
+
+   Lo demás es ejecución mía, con su evidencia y su cierre.
 
 **Qué se contrataría**
 
@@ -514,10 +584,10 @@ los otros seis proyectos, intactos: 43 contenedores antes y después.
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
 | 1     | Los catorce ajustes, la ayuda pública y lo de §2.9                                                                                                                                                                                              | —                   | ✅ servidos                                                                                          |
 | 2     | Preparación segura de Sentry                                                                                                                                                                                                                    | —                   | ✅ servida, sin DSN                                                                                  |
-| 3     | Aceptación estética del resultado                                                                                                                                                                                                               | decisión 1          | pendiente                                                                                            |
+| 3     | Aceptación estética del resultado                                                                                                                                                                                                               | decisión 1          | ✅ **aceptada el 09-12**: «Acepto el conjunto» (46878ca5, 24-11); puerta 1 cerrada                   |
 | 4     | **Activar Sentry**: en staging ahora y, al crear producción, en sus tres recursos con cinco eventos controlados. Es **condición**, no opción                                                                                                    | decisión 3          | preparado                                                                                            |
 | 5     | Canal de avisos y su recepción                                                                                                                                                                                                                  | decisión 4          | sin empezar                                                                                          |
-| 6     | Ensayo de recuperación, evidencia y cierre                                                                                                                                                                                                      | decisión 2          | preparado                                                                                            |
+| 6     | Ensayo de recuperación, evidencia y cierre — **el siguiente paso recomendado**                                                                                                                                                                  | decisión 2          | preparado y comprobado el 09-12 (§2.2); falta tu autorización                                        |
 | 7     | Piloto B, en paralelo: no bloquea ni es bloqueado por producción                                                                                                                                                                                | decisiones 6 y 7    | preparado                                                                                            |
 | 8     | Capacidad (§2.11), métricas del servidor y una ventana para los parches y el reinicio pendiente                                                                                                                                                 | 3–6 y decisión 8    | hoy no caben cinco recursos con holgura: medido el 03-12                                             |
 | 9     | Recursos **separados**: PostgreSQL por digest, Redis, API, worker y Web; bucket propio; respaldo y retención por decidir                                                                                                                        | 3–6 y 8             | no existen                                                                                           |
@@ -529,21 +599,22 @@ los otros seis proyectos, intactos: 43 contenedores antes y después.
 | 15    | Siete días de vigilancia                                                                                                                                                                                                                        | 14                  | —                                                                                                    |
 | 16    | Apertura pública                                                                                                                                                                                                                                | 15 y decisión 5     | —                                                                                                    |
 
-**Producción no está preparada** por tener staging sano ni por recibir la
-aceptación estética.
+**Producción no está preparada** por tener staging sano ni por haber recibido la
+aceptación estética: la puerta 1 está cerrada, y la 7, el ensayo de nivel 4,
+sigue abierta.
 
 ## 6 · Lo que hace falta de ti, en concreto
 
-| Para           | Intervención mínima                                                       |
-| -------------- | ------------------------------------------------------------------------- |
-| Estética       | pegar en la conversación la respuesta que arma la página                  |
-| Nivel 4        | «autorizo hasta US$ …» y dejar iniciada tu sesión de OVH: el pago es tuyo |
-| Sentry         | entrar en `sentry.io` y decir la región                                   |
-| Avisos         | el sí al destino y al alcance, y pegar una clave                          |
-| Quién responde | los datos de §2.7 y el nombre de quien valide las líneas                  |
-| Piloto         | el sí a B y, por separado, la dirección de la primera persona             |
-| Capacidad      | el sí a una opción de §2.11 y tu sesión de OVH para el pedido             |
-| Correo         | el sí a «en el corte, producción escribe a cada cuenta»                   |
+| Para           | Intervención mínima                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estética       | ✅ hecho el 09-12: nada más                                                                                                                 |
+| Nivel 4        | **lo siguiente**: «autorizo el ensayo de nivel 4 hasta US$ 15 en total», tu sesión de OVH con tu pago, y elegir cómo se crea la caja (§2.2) |
+| Sentry         | entrar en `sentry.io` y decir la región                                                                                                     |
+| Avisos         | el sí al destino y al alcance, y pegar una clave                                                                                            |
+| Quién responde | los datos de §2.7 y el nombre de quien valide las líneas                                                                                    |
+| Piloto         | el sí a B y, por separado, la dirección de la primera persona                                                                               |
+| Capacidad      | el sí a una opción de §2.11 y tu sesión de OVH para el pedido                                                                               |
+| Correo         | el sí a «en el corte, producción escribe a cada cuenta»                                                                                     |
 
 Lo demás **no espera por ti**: el sí o no al Dúo, salir por etapas, los precios y el
 material se hablan cuando existan o cuando quieras moverlos.
@@ -554,7 +625,21 @@ No contrata nada, no activa el canal de avisos ni Sentry, no abre B ni cobros, n
 invita a nadie, no publica contenido editorial y no declara ninguna condición
 cerrada que no lo esté.
 
-## 8 · Qué cambia el 2026-12-03
+## 8 · Qué cambia el 2026-12-09
+
+- **La decisión 1 se cierra.** Jorge aceptó el conjunto el 09-12, sobre el
+  material del 24-11 (`46878ca5`). Con ella se cierra la **puerta 1**. Las
+  otras ocho decisiones conservan su número y su recomendación.
+- **El siguiente paso recomendado es el ensayo de nivel 4** (decisión 2,
+  puerta 7). Su preparación se comprobó hoy leyendo precio, respaldos y acceso
+  sin el servidor (§2.2). Falta tu autorización de gasto y tu sesión de OVH.
+- **Lo que esta decisión no mueve:** ningún gasto, ni el temporal (decisión 2)
+  ni el recurrente (decisión 8). Tampoco Sentry, los avisos, quién responde
+  por los textos y por la ayuda, el correo de producción ni el piloto B.
+- **No se desplegó nada.** Los servicios siguen en Web `d93e4a5f`, API
+  `aa0d8d2b` y worker `31c843f4`.
+
+## 9 · Antecedente: qué cambia el 2026-12-03
 
 - **Siete decisiones pasan a nueve, sin repetir ninguna.** Se añaden la **capacidad**
   (8), gasto recurrente que §4 pedía sin cifra, y el **correo de producción** (9),
@@ -572,7 +657,7 @@ cerrada que no lo esté.
   respuesta se cortó: lo dice incierto, conserva el texto y ofrece revisar la
   conversación (#908, §2.10). No cambia ninguna decisión.
 
-## 9 · Antecedente: qué cambia respecto al 24-11
+## 10 · Antecedente: qué cambia respecto al 24-11
 
 - **Trece filas pasan a siete.** Terapia deja de ser una decisión: está cerrada.
   Alcance, Dúo, materiales y precios no esperan por ti para avanzar.
@@ -583,7 +668,7 @@ cerrada que no lo esté.
 - Los eventos de Sentry son **cinco**, no cuatro, y la cifra del servidor de Web de
   la ficha anterior no tenía respaldo (§2.3).
 
-## 10 · Antecedente: qué cambió el 24-11 respecto al 23-11
+## 11 · Antecedente: qué cambió el 24-11 respecto al 23-11
 
 - Los trece ajustes y Mi plan pasan de «recomendados» a servidos; la aceptación
   sigue pendiente.

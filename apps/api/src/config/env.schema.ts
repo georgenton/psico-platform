@@ -251,6 +251,19 @@ export const envSchema = z
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
+    /**
+     * Where mobile push (Expo) is sent. Absent means Expo's own base, which is
+     * what every deployed box uses. Fifth seam of the same kind as
+     * `OPENAI_BASE_URL` — see `PushService.expoEndpoint()`.
+     *
+     * It closes the gap the level-4 recovery rehearsal of 2026-12-09 found.
+     * Expo takes NO credential: emptying VAPID turns web push off and leaves
+     * mobile push exactly as it was. `inactive-nudge` and `weekly-digest` would
+     * push to every `ExponentPushToken` in a restored dump, which are real
+     * people's phones. There is no key to empty, so the only way to keep that
+     * delivery inside the rehearsal box is to redirect where it goes.
+     */
+    EXPO_BASE_URL: urlOpcional(),
 
     // Errores hacia Sentry. Sin DSN no se envía nada. API y worker comparten
     // proyecto y se distinguen por la etiqueta `service`. La versión NO se

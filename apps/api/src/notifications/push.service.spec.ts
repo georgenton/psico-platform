@@ -26,6 +26,7 @@ function buildConfig(
     VAPID_PUBLIC_KEY: string;
     VAPID_PRIVATE_KEY: string;
     VAPID_SUBJECT: string;
+    EXPO_BASE_URL: string;
   }> = {},
 ) {
   return {
@@ -124,6 +125,52 @@ describe("PushService.sendToTokens", () => {
     await expect(
       svc.sendToTokens(["ExponentPushToken[a]"], { title: "x", body: "y" }),
     ).rejects.toThrow(/ECONNRESET/);
+  });
+
+  /**
+   * Where the Expo request goes. Expo takes no credential, so this seam is the
+   * ONLY thing that keeps a recovery rehearsal from pushing to the phones in a
+   * restored dump (see `scripts/rehearsal-isolation-check.mjs`). Both halves
+   * matter: absent must stay exactly the production destination, and present
+   * must be obeyed — a service that ignored it would pass the gate (which
+   * reads the env file, not the binary) and push to real people.
+   */
+  describe("Expo destination (EXPO_BASE_URL)", () => {
+    const okExpo = () =>
+      new Response(JSON.stringify({ data: [{ status: "ok" }] }), {
+        status: 200,
+      });
+
+    it("absent → Expo's own endpoint, as in every deployed box", async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(okExpo());
+      await svc.sendToTokens(["ExponentPushToken[a]"], {
+        title: "x",
+        body: "y",
+      });
+      expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+        "https://exp.host/--/api/v2/push/send",
+      );
+    });
+
+    it("present → the declared stand-in, and never Expo", async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(okExpo());
+      const redirigido = new PushService(
+        buildConfig({ EXPO_BASE_URL: "http://127.0.0.1:4555/" }),
+      );
+      await redirigido.sendToTokens(["ExponentPushToken[a]"], {
+        title: "x",
+        body: "y",
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      // Trailing slash stripped, so the path is not doubled.
+      expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+        "http://127.0.0.1:4555/--/api/v2/push/send",
+      );
+    });
   });
 
   it("throws when Expo returns non-2xx", async () => {

@@ -45,7 +45,8 @@ export interface PushReceipt {
   errorCode?: string;
 }
 
-const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_BASE = "https://exp.host";
+const EXPO_PUSH_PATH = "/--/api/v2/push/send";
 
 /** Sprint S47 — serialized Web Push subscription (output of `PushSubscription.toJSON()`). */
 interface WebPushSubscription {
@@ -132,6 +133,20 @@ export class PushService {
   // Expo branch (Sprint S43)
   // ───────────────────────────────────────────────────────────────────
 
+  /**
+   * Where Expo pushes go. `EXPO_BASE_URL` absent —every deployed box— means
+   * Expo's own base, exactly as before.
+   *
+   * The seam exists for the recovery rehearsal. Expo takes no credential, so
+   * unlike web push (which stops when VAPID is empty) there is nothing to empty:
+   * the rehearsal isolation gate requires this to point at a declared local
+   * stand-in instead, which also lets the rehearsal see the push arrive there.
+   */
+  private expoEndpoint(): string {
+    const base = this.config.get("EXPO_BASE_URL", { infer: true });
+    return `${(base || EXPO_BASE).replace(/\/+$/, "")}${EXPO_PUSH_PATH}`;
+  }
+
   private async sendExpo(
     expoTokens: string[],
     message: PushMessage,
@@ -146,7 +161,7 @@ export class PushService {
 
     let res: Response;
     try {
-      res = await fetch(EXPO_PUSH_URL, {
+      res = await fetch(this.expoEndpoint(), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

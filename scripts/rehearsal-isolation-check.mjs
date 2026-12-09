@@ -55,9 +55,28 @@
  *     deja una llave viva a un destino que alguien podría destipear.
  *   · frontera que NINGÚN procesador llama (Stripe, medido por el trinquete)
  *     → basta exigir que no sea la clave viva.
+ *   · frontera SIN credencial (el push de móvil, por Expo) → **sólo** la
+ *     costura. No hay clave que vaciar ni que marcar, así que lo único que la
+ *     aísla es a dónde apunta.
  *
- * Las tres costuras son `ANTHROPIC_BASE_URL` (nativa del SDK),
- * `VOYAGE_BASE_URL` y `R2_ENDPOINT`.
+ * Las costuras son `ANTHROPIC_BASE_URL` (nativa del SDK), `VOYAGE_BASE_URL`,
+ * `OPENAI_BASE_URL`, `R2_ENDPOINT` y `EXPO_BASE_URL`.
+ *
+ * ── Los dos huecos que encontró el ensayo del 2026-12-09 ─────────────────
+ *
+ * El primero: el push tiene DOS transportes y la puerta vigilaba uno. Vaciar
+ * VAPID apaga el push web; el de móvil va por Expo, que no pide ninguna clave,
+ * así que seguía encendido. Con fichas `ExponentPushToken` en el volcado, el
+ * nudge y el digest habrían avisado a teléfonos de personas reales. Aquel día
+ * no pasó porque el respaldo no tenía ninguna — protección por accidente otra
+ * vez. Ahora el destino de Expo es una costura, y se exige redirigida.
+ *
+ * El segundo: `prisma migrate deploy` consulta su servidor de versiones
+ * (`checkpoint.prisma.io`). Fue la única conexión saliente de los tres
+ * servicios. No lleva datos de FeelVerse, pero un ensayo aislado no sale, y
+ * «casi nada» no es lo que esta puerta afirma. El script `migrate:deploy` ya
+ * lleva `CHECKPOINT_DISABLE=1`; la puerta lo exige además en el entorno, para
+ * que cualquier otra invocación de Prisma dentro de la caja tampoco salga.
  *
  * ── Y Redis, que no estaba ────────────────────────────────────────────────
  *
@@ -205,6 +224,20 @@ export const FRONTERAS_REQUERIDAS = [
   },
 ];
 
+/**
+ * Las fronteras SIN credencial: no hay clave que vaciar ni que marcar, así que
+ * la costura es la única guarda. Por eso no pueden vivir en la lista de arriba,
+ * cuyo bucle exige además el centinela de una clave que aquí no existe.
+ */
+export const FRONTERAS_SIN_CLAVE = [
+  {
+    costura: "EXPO_BASE_URL",
+    dominio: "exp.host",
+    porqué:
+      "inactive-nudge y weekly-digest empujarían a cada ficha ExponentPushToken del volcado, que son teléfonos de personas reales; y Expo no pide clave, así que vaciar VAPID no lo apaga",
+  },
+];
+
 /** Dominio de un anfitrión: casa el propio y cualquier subdominio. */
 const esDelProveedor = (host, dominio) =>
   host === dominio || host.endsWith(`.${dominio}`);
@@ -230,16 +263,19 @@ export function checkIsolation(
   // con ellos: si alguien declara `--sustituto http://127.0.0.1.:4555`, que
   // case. La normalización vive en un sitio, no en dos que pueden divergir.
   const permitidos = sustitutos.map((s) =>
-    String(s).trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, ""),
+    String(s)
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, "")
+      .replace(/\.$/, ""),
   );
   const fallos = [];
   const pasa = [];
   const anota = (ok, qué, porqué) =>
     ok ? pasa.push(qué) : fallos.push({ qué, porqué });
 
-  // 1 · Las fronteras que el schema declara REQUERIDAS. No se vacían: se
-  //     redirigen, y hacen falta las dos condiciones.
-  for (const f of FRONTERAS_REQUERIDAS) {
+  /** Una costura de destino: tiene que apuntar a un sustituto autorizado. */
+  const compruebaCostura = (f) => {
     const host = anfitrion(env[f.costura]);
     anota(
       autorizado(host, permitidos),
@@ -250,6 +286,12 @@ export function checkIsolation(
           ? `${f.costura} apunta a ${host}, que es del proveedor; ${f.porqué}`
           : `${f.costura} apunta a ${host}, que no está entre los sustitutos autorizados (${permitidos.join(", ")}). No basta con que no sea del proveedor: ${f.porqué}`,
     );
+  };
+
+  // 1 · Las fronteras que el schema declara REQUERIDAS. No se vacían: se
+  //     redirigen, y hacen falta las dos condiciones.
+  for (const f of FRONTERAS_REQUERIDAS) {
+    compruebaCostura(f);
 
     // Y el centinela, por marca declarada y no por descarte de prefijos.
     const valor = (env[f.clave] ?? "").trim();
@@ -291,14 +333,30 @@ export function checkIsolation(
     "con clave de Resend, el digest semanal y las exportaciones escribirían a las direcciones restauradas",
   );
 
-  // 4 · Push. `inactive-nudge` y `weekly-digest` empujan a fichas restauradas.
+  // 4 · Push. `inactive-nudge` y `weekly-digest` empujan a fichas restauradas,
+  //     y por DOS transportes. El web se apaga vaciando VAPID: su destino sale
+  //     de cada suscripción restaurada, así que no hay costura posible. El de
+  //     móvil va por Expo, que no pide clave: se redirige.
   for (const k of ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"]) {
     anota(
       vacia(env[k]),
-      `push apagado (${k} vacía)`,
-      `con ${k} puesta, el nudge y el digest empujarían a las fichas de dispositivo restauradas`,
+      `push web apagado (${k} vacía)`,
+      `con ${k} puesta, el nudge y el digest empujarían a las suscripciones web restauradas`,
     );
   }
+  for (const f of FRONTERAS_SIN_CLAVE) compruebaCostura(f);
+
+  // 4b · Prisma. `migrate deploy` consulta su servidor de versiones al
+  //      arrancar la API. El script del paquete ya lo apaga; esto lo exige en
+  //      el entorno para cualquier otra invocación dentro de la caja. Se exige
+  //      el valor `1` exacto, que es el documentado. Prisma apaga el chequeo
+  //      con cualquier cadena no vacía, `0` incluido, pero una puerta que
+  //      aceptara `0` como «apagado» certificaría lo contrario de lo que se lee.
+  anota(
+    (env.CHECKPOINT_DISABLE ?? "").trim() === "1",
+    "chequeo de versión de Prisma apagado (CHECKPOINT_DISABLE=1)",
+    `CHECKPOINT_DISABLE vale ${vacia(env.CHECKPOINT_DISABLE) ? "(ausente)" : `«${env.CHECKPOINT_DISABLE}»`}: cualquier orden de Prisma en la caja consultaría checkpoint.prisma.io, y un ensayo aislado no sale`,
+  );
 
   // 5 · Stripe. Hoy NINGÚN procesador la llama —lo mide el trinquete de
   //     `rehearsal-isolation.spec.ts`—, así que no hace falta redirigirla: basta

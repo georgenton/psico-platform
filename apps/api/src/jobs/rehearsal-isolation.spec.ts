@@ -36,10 +36,6 @@ import {
  */
 
 const PROCESADORES = join(__dirname, "processors");
-const PUERTA = join(
-  __dirname,
-  "../../../../scripts/rehearsal-isolation-check.mjs",
-);
 
 /**
  * Un entorno de ensayo correctamente aislado.
@@ -67,6 +63,8 @@ const AISLADO: Record<string, string> = {
   VOYAGE_BASE_URL: "http://127.0.0.1:4555/v1",
   OPENAI_API_KEY: "ensayo-centinela",
   OPENAI_BASE_URL: "http://127.0.0.1:4555",
+  EXPO_BASE_URL: "http://127.0.0.1:4555",
+  CHECKPOINT_DISABLE: "1",
   STRIPE_SECRET_KEY: "sk_test_del_ensayo",
   CIRCLES_ROLLOUT_MODE: "off",
   GUIDE_ROLLOUT_MODE: "off",
@@ -92,8 +90,9 @@ describe("la puerta de aislamiento del ensayo", () => {
     };
     expect(fallos).toEqual([]);
     // Si alguien quitara comprobaciones, lo de arriba seguiría pasando con la
-    // lista vacía. Esto fija que de verdad se comprueba algo.
-    expect(pasa.length).toBeGreaterThanOrEqual(18);
+    // lista vacía. Esto fija que de verdad se comprueba algo: 19 hasta el
+    // ensayo del 2026-12-09, más Expo y el chequeo de Prisma.
+    expect(pasa.length).toBeGreaterThanOrEqual(21);
   });
 
   /**
@@ -125,6 +124,7 @@ describe("la puerta de aislamiento del ensayo", () => {
     ["VOYAGE_BASE_URL", "https://api.voyageai.com/v1"],
     ["OPENAI_BASE_URL", "https://api.openai.com"],
     ["R2_ENDPOINT", "https://cuenta.r2.cloudflarestorage.com"],
+    ["EXPO_BASE_URL", "https://exp.host"],
   ])("%s apuntando al PROVEEDOR no pasa", (costura, destinoVivo) => {
     const f = fallosDe(con({ [costura]: destinoVivo }));
     expect(f).toHaveLength(1);
@@ -136,6 +136,7 @@ describe("la puerta de aislamiento del ensayo", () => {
     "VOYAGE_BASE_URL",
     "OPENAI_BASE_URL",
     "R2_ENDPOINT",
+    "EXPO_BASE_URL",
   ])(
     "%s ausente tampoco pasa: el cliente usaría el destino del proveedor",
     (costura) => {
@@ -201,6 +202,72 @@ describe("la puerta de aislamiento del ensayo", () => {
       expect(f[0].qué).toContain(clave);
     },
   );
+
+  /**
+   * ── Los dos huecos que encontró el ensayo del 2026-12-09 ────────────────
+   *
+   * El primero es el push de MÓVIL. Expo no pide ninguna clave, así que el
+   * entorno de abajo —VAPID vacío, que era todo lo que la puerta miraba— pasaba
+   * la puerta con el push de móvil encendido hacia Expo. Aquel día el respaldo
+   * no tenía ninguna ficha `ExponentPushToken`: protección por accidente.
+   */
+  it("con VAPID vacío pero Expo sin redirigir, NO pasa: el push de móvil seguía encendido", () => {
+    const sinExpo = { ...AISLADO };
+    delete sinExpo.EXPO_BASE_URL;
+    const f = fallosDe(sinExpo);
+    expect(f).toHaveLength(1);
+    expect(f[0].qué).toBe("EXPO_BASE_URL apunta a un sustituto autorizado");
+    expect(f[0].porqué).toMatch(/ExponentPushToken/);
+    expect(f[0].porqué).toMatch(/vaciar VAPID no lo apaga/);
+  });
+
+  it("Expo hacia un destino que no es el sustituto declarado tampoco pasa", () => {
+    const f = fallosDe(con({ EXPO_BASE_URL: "https://api.expo.dev" }));
+    expect(f).toHaveLength(1);
+    expect(f[0].porqué).toMatch(/no está entre los sustitutos autorizados/);
+  });
+
+  /**
+   * El segundo: `prisma migrate deploy` consulta `checkpoint.prisma.io`. Fue la
+   * única conexión saliente de los tres servicios en el ensayo.
+   */
+  it.each([
+    ["ausente", undefined],
+    ["vacía", ""],
+    // Prisma lo apaga con cualquier cadena no vacía, `0` incluido; la puerta
+    // exige el valor documentado para que lo escrito diga lo que hace.
+    ["0", "0"],
+    ["true", "true"],
+  ])(
+    "CHECKPOINT_DISABLE %s no pasa: Prisma consultaría su servidor de versiones",
+    (_caso, valor) => {
+      const env = { ...AISLADO };
+      if (valor === undefined) delete env.CHECKPOINT_DISABLE;
+      else env.CHECKPOINT_DISABLE = valor;
+      const f = fallosDe(env);
+      expect(f).toHaveLength(1);
+      expect(f[0].qué).toBe(
+        "chequeo de versión de Prisma apagado (CHECKPOINT_DISABLE=1)",
+      );
+      expect(f[0].porqué).toMatch(/checkpoint\.prisma\.io/);
+    },
+  );
+
+  /**
+   * Y la otra mitad, que no depende de que el operador lo recuerde: el script
+   * que migra en CUALQUIER caja —es el `post_deployment_command` de la API en
+   * Coolify, y el que corre el ensayo— lo apaga por sí mismo. Igualdad, no
+   * `toContain`: `prisma migrate deploy && CHECKPOINT_DISABLE=1` también lo
+   * contendría y no apagaría nada.
+   */
+  it("el script migrate:deploy apaga el chequeo de Prisma por sí mismo", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(__dirname, "../../package.json"), "utf8"),
+    ) as { scripts: Record<string, string> };
+    expect(pkg.scripts["migrate:deploy"]).toBe(
+      "CHECKPOINT_DISABLE=1 prisma migrate deploy",
+    );
+  });
 
   it.each(["sk_live_loquesea", "loquesea", ""])(
     "STRIPE_SECRET_KEY=%s no pasa: no se declara de prueba",
@@ -367,48 +434,92 @@ describe("la puerta de aislamiento del ensayo", () => {
  */
 describe("el trinquete entre los procesadores y la puerta", () => {
   /**
-   * Familia de efecto → marcas en el código → variable que la apaga.
+   * Los transportes del push, uno por uno.
+   *
+   * El hueco del 2026-12-09 fue exactamente éste: la familia «push» tenía UNA
+   * guarda (VAPID) y DOS transportes, y el que se quedaba sin vigilar era Expo,
+   * que no pide clave. Una guarda por familia no basta cuando la familia sale
+   * por más de una puerta, así que aquí se declara cada transporte con la suya,
+   * y una prueba de abajo exige que `PushService` no tenga ninguno más.
+   */
+  const TRANSPORTES_PUSH = [
+    { transporte: "Expo", llamada: /\bfetch\(/g, guarda: "EXPO_BASE_URL" },
+    {
+      transporte: "Web Push",
+      llamada: /\bwebpush\.sendNotification\(/g,
+      guarda: "VAPID_PRIVATE_KEY",
+    },
+  ];
+
+  /**
+   * Familia de efecto → marcas en el código → variables que la apagan.
    *
    * Para las fronteras que el schema declara requeridas, la guarda es la
    * COSTURA DE DESTINO, no la clave: la clave no se puede vaciar sin impedir el
    * arranque, así que lo que de verdad protege es a dónde apunta el cliente.
+   * Una familia con varios transportes lleva una guarda por cada uno.
    */
   const FAMILIAS = [
     {
       familia: "R2",
       marcas: /\bstorage\.|deleteObject|uploadObject|putObject/,
-      guarda: "R2_ENDPOINT",
+      guardas: ["R2_ENDPOINT"],
     },
     {
       familia: "correo",
       marcas: /[Rr]esend|sendEmail|enqueueEmail/,
-      guarda: "RESEND_API_KEY",
+      guardas: ["RESEND_API_KEY"],
     },
     {
       familia: "push",
       marcas: /[Pp]ushService|pushTo|sendPush/,
-      guarda: "VAPID_PRIVATE_KEY",
+      guardas: TRANSPORTES_PUSH.map((t) => t.guarda),
     },
     {
       familia: "modelo",
       marcas: /[Aa]iService|generateWeeklyNarrative|anthropic/,
-      guarda: "ANTHROPIC_BASE_URL",
+      guardas: ["ANTHROPIC_BASE_URL"],
     },
     {
       familia: "embeddings",
       marcas: /[Ee]mbeddingService|voyage/,
-      guarda: "VOYAGE_BASE_URL",
+      guardas: ["VOYAGE_BASE_URL"],
     },
     {
       familia: "voz",
       marcas: /[Ww]hisperProvider|[Dd]eepgramProvider|VoiceService/,
-      guarda: "OPENAI_BASE_URL",
+      guardas: ["OPENAI_BASE_URL"],
     },
-    { familia: "stripe", marcas: /[Ss]tripe/, guarda: "__SIN_GUARDA__" },
-    { familia: "sms", marcas: /[Tt]wilio|sendSms/, guarda: "__SIN_GUARDA__" },
+    { familia: "stripe", marcas: /[Ss]tripe/, guardas: ["__SIN_GUARDA__"] },
+    {
+      familia: "sms",
+      marcas: /[Tt]wilio|sendSms/,
+      guardas: ["__SIN_GUARDA__"],
+    },
   ];
 
-  const fuentePuerta = readFileSync(PUERTA, "utf8");
+  /**
+   * ¿La puerta VIGILA esta variable? Se pregunta por comportamiento, no por
+   * texto.
+   *
+   * La versión anterior comprobaba que el nombre apareciera en la fuente de la
+   * puerta, y eso lo satisface un comentario: retirar la comprobación de Expo
+   * dejando su nombre en la tabla de fronteras seguía pasando. Ahora se abre
+   * la guarda de las dos formas posibles —quitándola, y dándole un valor que no
+   * es ni vacío ni sustituto— y se exige que al menos una tumbe la puerta con un
+   * fallo que la nombre. Una costura cae al quitarla; una clave que debe ir
+   * vacía, al ponerla.
+   */
+  const laPuertaVigila = (guarda: string) => {
+    const sin = { ...AISLADO };
+    delete sin[guarda];
+    const abierta = con({ [guarda]: "https://proveedor.invalid/v1" });
+    return [sin, abierta].some((env) =>
+      fallosDe(env).some(
+        (f) => f.qué.includes(guarda) || f.porqué.includes(guarda),
+      ),
+    );
+  };
 
   const procesadores = readdirSync(PROCESADORES).filter(
     (f) => f.endsWith(".ts") && !f.includes(".spec."),
@@ -464,11 +575,13 @@ describe("el trinquete entre los procesadores y la puerta", () => {
 
     const sinVigilar: string[] = [];
     for (const [familia, archivos] of encontradas) {
-      const { guarda } = FAMILIAS.find((f) => f.familia === familia)!;
-      if (!fuentePuerta.includes(guarda)) {
-        sinVigilar.push(
-          `${familia} (en ${archivos.join(", ")}) → la puerta no comprueba ${guarda}`,
-        );
+      const { guardas } = FAMILIAS.find((f) => f.familia === familia)!;
+      for (const guarda of guardas) {
+        if (!laPuertaVigila(guarda)) {
+          sinVigilar.push(
+            `${familia} (en ${archivos.join(", ")}) → la puerta no comprueba ${guarda}`,
+          );
+        }
       }
     }
 
@@ -489,5 +602,40 @@ describe("el trinquete entre los procesadores y la puerta", () => {
       "modelo",
       "push",
     ]);
+  });
+
+  /**
+   * Y la familia por dentro: `PushService` no puede ganar un transporte que la
+   * puerta no conozca. Un transporte nuevo entra por una de dos vías —otra
+   * llamada de las que ya hay, o un paquete nuevo (`firebase-admin`, `apn`,
+   * un cliente HTTP)—, y las dos rompen esta prueba.
+   */
+  it("cada transporte de PushService está declarado y la puerta lo vigila", () => {
+    const fuente = readFileSync(
+      join(__dirname, "../notifications/push.service.ts"),
+      "utf8",
+    )
+      // Sólo código: un comentario que dijera `fetch(` no es una llamada.
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|\s)\/\/.*$/gm, "$1");
+
+    for (const t of TRANSPORTES_PUSH) {
+      expect(
+        fuente.match(t.llamada)?.length ?? 0,
+        `${t.transporte}: se esperaba exactamente una llamada saliente`,
+      ).toBe(1);
+      expect(
+        laPuertaVigila(t.guarda),
+        `${t.transporte} sale por ${t.guarda} y la puerta no la vigila`,
+      ).toBe(true);
+    }
+
+    const importes = [...fuente.matchAll(/from\s+"([^"]+)"/g)]
+      .map((m) => m[1])
+      .sort();
+    expect(
+      importes,
+      "PushService importa algo nuevo. Si es un transporte, declara su guarda en TRANSPORTES_PUSH y en la puerta antes de ampliar esta lista",
+    ).toEqual(["../config", "@nestjs/common", "@nestjs/config", "web-push"]);
   });
 });

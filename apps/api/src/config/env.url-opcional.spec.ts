@@ -55,6 +55,7 @@ const OPCIONALES_URL = [
   "R2_ENDPOINT",
   "VOYAGE_BASE_URL",
   "SENTRY_DSN",
+  "EXPO_BASE_URL",
 ] as const;
 
 describe("variables de URL opcionales", () => {

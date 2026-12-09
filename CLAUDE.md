@@ -5033,6 +5033,47 @@ se esperó, sin rodearlo.
 
 ---
 
+### Sesión — 2026-12-09 ✅ COMPLETADA — La puerta de aislamiento cubre el push de móvil y el chequeo de Prisma
+
+**PR:** [#919](https://github.com/georgenton/psico-platform/pull/919)
+**Sin despliegue y sin variables en Coolify:** código y documentación
+**Tests:** API 5147 / 91 saltadas · `rehearsal-isolation.spec.ts` 53 · typecheck · eslint · prettier
+**Mutación:** 9 de 9 muertas, ninguna sin aplicar
+
+**Qué cierra.** Los dos primeros hallazgos del ensayo de nivel 4, el mismo día.
+
+- **El push tenía dos transportes y la puerta vigilaba uno.** Vaciar VAPID apaga
+  el web; el de móvil va por Expo, que no pide clave. `EXPO_BASE_URL` es ahora
+  una costura de destino como las del modelo y R2 (`PushService.expoEndpoint()`):
+  ausente es `https://exp.host`, así que ninguna caja desplegada cambia, y la
+  puerta la exige apuntando a un sustituto autorizado. Es la única frontera **sin
+  credencial**, y por eso su costura es su única guarda.
+- **`prisma migrate deploy` consultaba `checkpoint.prisma.io`.** El script
+  `migrate:deploy` —el `post_deployment_command` de la API— lleva
+  `CHECKPOINT_DISABLE=1`, así que llega a cualquier caja sin tocar Coolify;
+  comprobado con el propio registro de depuración de Prisma. La puerta lo exige
+  además en el entorno, con el valor `1` exacto.
+
+**Reproducido, no supuesto:** con la forma exacta del entorno de aquel día —las
+40 variables que generó la caja, secretos sustituidos—, la puerta anterior dice
+«aislado — 19» y la nueva «NO aislado — 2 de 21», y las dos son estas.
+
+**El trinquete tenía dos huecos propios, y por ellos pasó Expo.** Una guarda por
+familia, cuando «push» sale por dos transportes: ahora cada transporte se declara
+con la suya y la prueba falla si `PushService` gana una llamada o un paquete
+nuevo. Y preguntaba **por texto**: el nombre de la guarda en la fuente de la
+puerta bastaba, y un comentario lo cumple. Ahora abre cada guarda y exige que la
+puerta falle nombrándola. Con la comprobación anterior, quitar la de Expo habría
+seguido pasando el trinquete.
+
+**Lo que queda dicho:** el próximo ensayo necesita imágenes de API **y worker**
+con #919 —el worker es el que manda el push, y una imagen anterior ignora la
+costura en silencio—. Las servidas hoy son anteriores y no hace falta
+redesplegarlas. El generador de entorno y el sustituto local del ensayo, fuera del
+repositorio, ya llevan la costura y el puerto de Expo.
+
+---
+
 ### 🧭 Trabajo vigente — corte del 2026-12-09, tras el ensayo de nivel 4
 
 **Esta es la única sección de este archivo que describe el presente.** Todo lo
@@ -5055,7 +5096,7 @@ sección, manda esta sección.
 | Piloto B             | ⬜ dos autorizaciones separadas (decisiones 6 y 7)                                                                                                                                                                                                                                                                                                                      |
 | Capacidad            | ⬜ gasto **recurrente** (decisión 8); el ensayo de nivel 4 no la autoriza                                                                                                                                                                                                                                                                                               |
 | Correo de producción | ⬜ decisión 9; mientras, canario con la bandeja de QA                                                                                                                                                                                                                                                                                                                   |
-| Hallazgos del ensayo | push de móvil fuera de la puerta de aislamiento · `CHECKPOINT_DISABLE=1` para Prisma · copy de la reja del Diario tras un restablecimiento. Trabajo mío, sin decisión                                                                                                                                                                                                   |
+| Hallazgos del ensayo | ✅ push de móvil y chequeo de Prisma **cerrados en [#919](https://github.com/georgenton/psico-platform/pull/919)** (`EXPO_BASE_URL` + `CHECKPOINT_DISABLE=1`); el próximo ensayo necesita imágenes de API **y worker** con #919 · queda el copy de la reja del Diario tras un restablecimiento (ficha §2.10). Trabajo mío, sin decisión                                 |
 | Eco en el móvil      | defectuoso en el transporte; se queda en su frente, **antes de distribuir** la app                                                                                                                                                                                                                                                                                      |
 | Producción           | **No existe como recurso** y no está preparada: las puertas cerradas no son toda la lista (ficha §5)                                                                                                                                                                                                                                                                    |
 

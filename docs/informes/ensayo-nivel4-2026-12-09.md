@@ -122,9 +122,24 @@ no equivale a haberla comprobado.
    respaldo tiene **cero** fichas de dispositivo y nadie con recordatorios
    activos. Se cierra exigiéndolo en la puerta (o con una costura de destino para
    Expo, como las de R2 y el modelo).
+
+   ✅ **Cerrado el mismo día en
+   [#919](https://github.com/georgenton/psico-platform/pull/919)**, con la costura:
+   `EXPO_BASE_URL`, que la puerta exige apuntando a un sustituto autorizado.
+   Ausente es el destino de siempre, así que ninguna caja desplegada cambia.
+
 2. **`prisma migrate deploy` llama a casa.** Es el chequeo de versión de Prisma:
    no lleva datos de FeelVerse, pero sale. Se evita con `CHECKPOINT_DISABLE=1` en
    la API, aquí y en staging.
+
+   ✅ **Cerrado en #919.** El script `migrate:deploy` —el que ejecuta el
+   `post_deployment_command`— lleva `CHECKPOINT_DISABLE=1`, y la puerta lo exige
+   además en el entorno. Con la forma exacta del entorno de aquel día, la puerta
+   nueva dice «NO aislado — 2 de 21», y las dos son estos hallazgos; la anterior
+   decía «aislado — 19». El próximo ensayo necesita imágenes de API **y worker**
+   que contengan #919: una anterior ignora `EXPO_BASE_URL` en silencio, y el push
+   lo manda el worker.
+
 3. **El copy de la reja del Diario no es cierto tras un restablecimiento.** Dice
    «escribe la misma contraseña con la que iniciaste sesión», y para las entradas
    anteriores a un restablecimiento hace falta la contraseña de entonces. Es la
@@ -148,6 +163,11 @@ Los guiones viven fuera del repositorio, en el almacén de ops
   cuenta (#899): se espera esa confirmación antes de escribir. Derivar la clave
   tarda en un navegador sin interfaz.
 - El límite de 5 accesos cada 15 minutos también vale en la copia. Se respetó.
+- **Desde #919**, el entorno lleva además `EXPO_BASE_URL` hacia el sustituto
+  local (puerto 4558, que contesta `{"data":[]}` para no podar ninguna ficha de la
+  copia) y `CHECKPOINT_DISABLE=1`. Los guiones del almacén ya los incluyen. Y las
+  imágenes de API y worker tienen que contener #919: una anterior ignora la
+  costura en silencio.
 
 ## 9 · Lectura final del consumo
 

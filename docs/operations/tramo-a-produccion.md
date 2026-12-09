@@ -232,11 +232,15 @@ cierra el gasto: queda pendiente de leer en _Facturación_ de la cuenta.
 
 **Tres hallazgos, ninguno bloqueante:**
 
-1. **La puerta de aislamiento no cubre el push de móvil.** Expo no necesita
-   clave, así que vaciar VAPID no lo apaga. No afectó al ensayo: el respaldo
-   tiene cero fichas de dispositivo. Hay que cerrarlo antes del próximo ensayo.
-2. **`prisma migrate deploy` llama a casa.** Se evita con `CHECKPOINT_DISABLE=1`
-   en la API de cualquier caja, también staging.
+1. ✅ **La puerta de aislamiento no cubría el push de móvil — cerrado en
+   [#919](https://github.com/georgenton/psico-platform/pull/919).** Expo no
+   necesita clave, así que vaciar VAPID no lo apagaba. No afectó al ensayo: el
+   respaldo tiene cero fichas de dispositivo. Ahora su destino es una costura
+   (`EXPO_BASE_URL`) que la puerta exige redirigida.
+2. ✅ **`prisma migrate deploy` llamaba a casa — cerrado en #919.** El script
+   `migrate:deploy` lleva `CHECKPOINT_DISABLE=1`, así que llega a cualquier caja,
+   staging incluido, en su próximo despliegue de la API; la puerta lo exige
+   además en el entorno.
 3. **Tras restablecer la contraseña, el Diario anterior sigue atado a la
    contraseña con la que se escribió** (ADR 0007, por diseño). La reja dice
    «escribe la misma contraseña con la que iniciaste sesión», y eso deja de ser
@@ -716,7 +720,8 @@ cerrada que no lo esté.
   de diciembre cuando llegue.
 - **Tres hallazgos para corregir aparte** (§2.2): el push de móvil fuera de la
   puerta de aislamiento, el chequeo de versión de Prisma y el copy de la reja
-  del Diario tras restablecer la contraseña.
+  del Diario tras restablecer la contraseña. Los dos primeros quedaron cerrados
+  el mismo día en #919; el tercero sigue en §2.10.
 - **Lo que este ensayo no mueve:** Sentry, los avisos, la capacidad permanente,
   los textos públicos, el correo de producción, el piloto B y su primera
   invitación conservan su propia decisión. No se desplegó nada en staging: sigue

@@ -93,10 +93,9 @@ cuentan: son de los contenedores de construcción, no de los servicios.
 
 ## 6 · Coste y retirada
 
-OVH factura por minuto. El consumo visible de la instancia fue de
-**US$ 0,01428** hasta las 18:00 UTC (0,325 h). Para los 47 minutos completos se
-esperan unos **US$ 0,035**: la lectura posterior al borrado está en §9. El proyecto
-costó US$ 0. No se compró crédito, y OVH aplica impuesto 0.
+OVH factura por minuto. El consumo visible al cerrar fue de **US$ 0,0365**
+(detalle en §9): la instancia y su IPv4, nada más. El proyecto costó US$ 0. No se
+compró crédito, y OVH aplica impuesto 0. Es el **0,24 %** de lo autorizado.
 
 Retirado y comprobado, en este orden:
 
@@ -106,7 +105,10 @@ Retirado y comprobado, en este orden:
    respaldos programados, almacenamiento de objetos ni claves SSH en el proyecto.
 4. El usuario de OpenStack del autoborrado.
 5. La clave SSH temporal, y la copia local del volcado.
-6. El proyecto de Public Cloud, creado sólo para esto.
+6. El proyecto de Public Cloud, creado sólo para esto: **baja solicitada**, vacío
+   y a US$ 0. OVH la confirma con un enlace que envía al correo de la cuenta, así
+   que el último clic es del titular. Hasta entonces el proyecto existe, sin
+   recursos ni coste.
 
 **Pendiente:** la factura de diciembre, que llega a principios de enero. Se mira en
 _Facturación_ de la cuenta de OVH, y es lo que cierra el gasto. Borrar los recursos
@@ -149,4 +151,21 @@ Los guiones viven fuera del repositorio, en el almacén de ops
 
 ## 9 · Lectura final del consumo
 
-_Se completa tras la actualización de consumo de OVH posterior al borrado._
+Leída en la cuenta a las 19:09 UTC, con la actualización de las 19:00, ya
+posterior al borrado:
+
+| Concepto                                         | Cantidad         | Importe          |
+| ------------------------------------------------ | ---------------- | ---------------- |
+| Instancia `d2-8`                                 | 0,774 h (46 min) | US$ 0,033998     |
+| Disco local de 50 GB                             | incluido         | US$ 0            |
+| IPv4 pública                                     | 0,783 h (47 min) | US$ 0,002499     |
+| Volúmenes, instantáneas, almacenamiento, tráfico | —                | US$ 0            |
+| **Total del periodo**                            |                  | **US$ 0,036497** |
+
+Antes del borrado del proyecto se comprobó que estaba vacío: cero instancias,
+volúmenes, instantáneas, IPs (públicas y failover), claves SSH, usuarios,
+contenedores de almacenamiento, redes privadas, clústeres y bases. La cuenta no
+tiene ningún otro proyecto de Public Cloud.
+
+Lo que puede añadir el emisor de la tarjeta (IVA ecuatoriano sobre servicios
+digitales, si aplica) no está verificado; sobre US$ 0,04 son menos de US$ 0,01.

@@ -14,13 +14,15 @@
 > dicen sobre la aceptación, «en curso» o «sigue pendiente», es lo que valía en
 > su fecha. Qué cambió con ella, en §9.
 >
-> **Ensayo de recuperación del 2026-12-09: HECHO y retirado.** Con la
+> **Ensayo de recuperación del 2026-12-09: HECHO.** Con la
 > autorización de Jorge («hasta US$ 15 en total, impuestos incluidos») se
 > reconstruyó staging entero en una instancia nueva de OVH, desde el respaldo de
 > R2 y sin tocar el servidor vivo. Se comprobaron los seis resultados pedidos
 > (§2.2). Se cierran la **decisión 2** y la **puerta 7**. Quedan **siete**
 > decisiones abiertas, con su número. La instancia vivió 47 minutos y ya no
-> existe; el consumo visible al cerrar fue de centavos (§2.2). Qué cambia, en §8.
+> existe; el consumo visible al cerrar fue de **US$ 0,036** (§2.2). Queda tu
+> clic en el correo de OVH que confirma la baja del proyecto, ya vacío. Qué
+> cambia, en §8.
 >
 > **Actualizado el 2026-11-30.** La revisión estética está **en curso**. Jorge
 > pidió y autorizó dos ajustes de texto en «Privacidad del Diario y de Eco», y
@@ -77,7 +79,7 @@ recomendación es una propuesta. Cerrar la 1 no autoriza ninguna de las demás.
 | #   | Qué hay que decidir                                                 | Lo que ya existe                                                                                                                          | Recomendación                                                                                                                                                                      | Qué permite hacer                                                             | Afecta                                   |
 | --- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
 | 1   | ~~**Aceptación estética** del resultado~~ — ✅ **CERRADA el 09-12** | **aceptada**: «Aceptación visual de FeelVerse (46878ca5, 24 nov 2026): Acepto el conjunto.» Material del 24-11, decisión del 09-12 (§2.1) | —                                                                                                                                                                                  | ✅ puerta 1 cerrada                                                           | producción                               |
-| 2   | ~~**Ensayo de recuperación (nivel 4)**~~ — ✅ **HECHO el 09-12**    | **autorizado** hasta US$ 15 en total; **ejecutado, comprobado y retirado** el mismo día (§2.2)                                            | —                                                                                                                                                                                  | ✅ puerta 7 cerrada                                                           | producción                               |
+| 2   | ~~**Ensayo de recuperación (nivel 4)**~~ — ✅ **HECHO el 09-12**    | **autorizado** hasta US$ 15 en total; **ejecutado y comprobado** el mismo día, con la instancia borrada (§2.2)                            | —                                                                                                                                                                                  | ✅ puerta 7 cerrada                                                           | producción                               |
 | 3   | **Sentry**: la región                                               | preparado y servido sin DSN (#881, #890). **Es condición de producción**: no consta ninguna decisión que lo vuelva opcional               | organización de Syntavera, región **Unión Europea**: el evento ya sale sin datos personales y así queda bajo el régimen más estricto. No se cambia después                         | dos proyectos, los DSN y cinco eventos controlados (§5, orden 4)              | producción                               |
 | 4   | **Aviso de respaldo**: destino y alcance                            | ninguna autorización; propuesta en §2.4                                                                                                   | `soporte@syntavera.dev`, seis avisos, sabiendo que es de todo el servidor                                                                                                          | canal en Coolify y prueba de recepción                                        | producción, y staging con él             |
 | 5   | **Quién responde** por los textos públicos y por la ayuda           | borradores de privacidad, términos y contacto en Notion, **sin publicar**; recursos de ayuda con su fuente (§2.7, §2.8)                   | los datos de §2.7 y una persona que valide los recursos de §2.8                                                                                                                    | revisión profesional y páginas públicas; sin esto **no hay corte** (§5, 13)   | el **corte de producción** y la apertura |
@@ -217,11 +219,14 @@ que nunca tuvo las credenciales del respaldo.
 | **E** | el worker procesa un trabajo                        | 12 colas en el Redis del ensayo; la exportación pedida desde la pantalla se construyó y su subida (2.854 bytes) llegó al **sustituto local**; el correo se quedó en la consola             |
 | **F** | nada salió hacia proveedores ni recursos vivos      | puerta 19 de 19 sobre el fichero **y** sobre el entorno real de API y worker; Web y worker, **0** conexiones salientes; la API, **una**: el chequeo de versión de Prisma; staging, intacto |
 
-**Lo que costó.** OVH factura por minuto: la instancia consumió **US$ 0,0345**
-hasta su borrado (cifra de cierre en la bitácora). El proyecto, US$ 0. Recursos
-borrados y comprobados: instancia (con su IPv4), usuario de OpenStack del
-autoborrado, clave SSH temporal y el proyecto. No quedó ningún volumen,
-instantánea, IP flotante, imagen privada, respaldo ni almacenamiento. **La
+**Lo que costó.** OVH factura por minuto: **US$ 0,036** en total —la instancia
+US$ 0,034 por 46 minutos y su IPv4 US$ 0,0025—, leído en la cuenta tras el
+borrado. El proyecto, US$ 0. Borrados y comprobados: la instancia con su IPv4, el
+usuario de OpenStack del autoborrado y la clave SSH temporal. No quedó ningún
+volumen, instantánea, IP flotante, imagen privada, respaldo ni almacenamiento.
+**El proyecto**, vacío y creado sólo para esto, tiene la **baja solicitada**: OVH
+la confirma con un enlace que manda al correo de la cuenta, y ese clic es tuyo.
+Mientras, no cuesta nada. **La
 factura de diciembre**, que llega a principios de enero, es la comprobación que
 cierra el gasto: queda pendiente de leer en _Facturación_ de la cuenta.
 
@@ -651,24 +656,24 @@ los otros seis proyectos, intactos: 43 contenedores antes y después.
 
 ## 5 · El orden hacia producción
 
-| Orden | Qué                                                                                                                                                                                                                                             | Depende de          | Estado                                                                                               |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| 1     | Los catorce ajustes, la ayuda pública y lo de §2.9                                                                                                                                                                                              | —                   | ✅ servidos                                                                                          |
-| 2     | Preparación segura de Sentry                                                                                                                                                                                                                    | —                   | ✅ servida, sin DSN                                                                                  |
-| 3     | Aceptación estética del resultado                                                                                                                                                                                                               | decisión 1          | ✅ **aceptada el 09-12**: «Acepto el conjunto» (46878ca5, 24-11); puerta 1 cerrada                   |
-| 4     | **Activar Sentry**: en staging ahora y, al crear producción, en sus tres recursos con cinco eventos controlados. Es **condición**, no opción — **el siguiente paso recomendado**                                                                | decisión 3          | preparado; falta tu decisión                                                                         |
-| 5     | Canal de avisos y su recepción                                                                                                                                                                                                                  | decisión 4          | sin empezar                                                                                          |
-| 6     | Ensayo de recuperación, evidencia y cierre                                                                                                                                                                                                      | decisión 2          | ✅ **hecho el 09-12**: recuperado, comprobado y retirado (§2.2); falta leer la factura de diciembre  |
-| 7     | Piloto B, en paralelo: no bloquea ni es bloqueado por producción                                                                                                                                                                                | decisiones 6 y 7    | preparado                                                                                            |
-| 8     | Capacidad (§2.11), métricas del servidor y una ventana para los parches y el reinicio pendiente                                                                                                                                                 | 3–6 y decisión 8    | hoy no caben cinco recursos con holgura: medido el 03-12                                             |
-| 9     | Recursos **separados**: PostgreSQL por digest, Redis, API, worker y Web; bucket propio; respaldo y retención por decidir                                                                                                                        | 3–6 y 8             | no existen                                                                                           |
-| 10    | Entorno de producción: 28 valores de arranque, 7 de recorrido y los de construcción de Web, con secretos nuevos y `PSICO_ENV=production`. Compras cerradas; `EMAIL_ALLOWLIST` con la bandeja de QA como **canario** hasta la decisión 9 (§2.12) | 9                   | [inventario](inventario-produccion.md) escrito el 02-12 y conciliado el 03-12; ningún recurso creado |
-| 11    | Despliegue de uno en uno, migraciones y contenido                                                                                                                                                                                               | 10                  | procedimiento escrito, nunca ejecutado                                                               |
-| 12    | Validación: `ready` con listas vacías, el recorrido de §2.6 del runbook y respaldo con restauración                                                                                                                                             | 11                  | —                                                                                                    |
-| 13    | **Textos públicos resueltos, o una restricción real de acceso**                                                                                                                                                                                 | decisión 5          | borradores listos                                                                                    |
-| 14    | Corte: `feelverse.app`, `www` y `api.feelverse.app`, certificado, prototipos en 404 y el webhook de Stripe; el correo pasa del canario a cada cuenta                                                                                            | 12, 13 y decisión 9 | el DNS de `api.feelverse.app` no consta                                                              |
-| 15    | Siete días de vigilancia                                                                                                                                                                                                                        | 14                  | —                                                                                                    |
-| 16    | Apertura pública                                                                                                                                                                                                                                | 15 y decisión 5     | —                                                                                                    |
+| Orden | Qué                                                                                                                                                                                                                                             | Depende de          | Estado                                                                                                                                                                                 |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Los catorce ajustes, la ayuda pública y lo de §2.9                                                                                                                                                                                              | —                   | ✅ servidos                                                                                                                                                                            |
+| 2     | Preparación segura de Sentry                                                                                                                                                                                                                    | —                   | ✅ servida, sin DSN                                                                                                                                                                    |
+| 3     | Aceptación estética del resultado                                                                                                                                                                                                               | decisión 1          | ✅ **aceptada el 09-12**: «Acepto el conjunto» (46878ca5, 24-11); puerta 1 cerrada                                                                                                     |
+| 4     | **Activar Sentry**: en staging ahora y, al crear producción, en sus tres recursos con cinco eventos controlados. Es **condición**, no opción — **el siguiente paso recomendado**                                                                | decisión 3          | preparado; falta tu decisión                                                                                                                                                           |
+| 5     | Canal de avisos y su recepción                                                                                                                                                                                                                  | decisión 4          | sin empezar                                                                                                                                                                            |
+| 6     | Ensayo de recuperación, evidencia y cierre                                                                                                                                                                                                      | decisión 2          | ✅ **hecho el 09-12**: recuperado y comprobado; instancia borrada, US$ 0,036 (§2.2). Faltan tu clic en el correo de OVH para la baja del proyecto vacío y leer la factura de diciembre |
+| 7     | Piloto B, en paralelo: no bloquea ni es bloqueado por producción                                                                                                                                                                                | decisiones 6 y 7    | preparado                                                                                                                                                                              |
+| 8     | Capacidad (§2.11), métricas del servidor y una ventana para los parches y el reinicio pendiente                                                                                                                                                 | 3–6 y decisión 8    | hoy no caben cinco recursos con holgura: medido el 03-12                                                                                                                               |
+| 9     | Recursos **separados**: PostgreSQL por digest, Redis, API, worker y Web; bucket propio; respaldo y retención por decidir                                                                                                                        | 3–6 y 8             | no existen                                                                                                                                                                             |
+| 10    | Entorno de producción: 28 valores de arranque, 7 de recorrido y los de construcción de Web, con secretos nuevos y `PSICO_ENV=production`. Compras cerradas; `EMAIL_ALLOWLIST` con la bandeja de QA como **canario** hasta la decisión 9 (§2.12) | 9                   | [inventario](inventario-produccion.md) escrito el 02-12 y conciliado el 03-12; ningún recurso creado                                                                                   |
+| 11    | Despliegue de uno en uno, migraciones y contenido                                                                                                                                                                                               | 10                  | procedimiento escrito, nunca ejecutado                                                                                                                                                 |
+| 12    | Validación: `ready` con listas vacías, el recorrido de §2.6 del runbook y respaldo con restauración                                                                                                                                             | 11                  | —                                                                                                                                                                                      |
+| 13    | **Textos públicos resueltos, o una restricción real de acceso**                                                                                                                                                                                 | decisión 5          | borradores listos                                                                                                                                                                      |
+| 14    | Corte: `feelverse.app`, `www` y `api.feelverse.app`, certificado, prototipos en 404 y el webhook de Stripe; el correo pasa del canario a cada cuenta                                                                                            | 12, 13 y decisión 9 | el DNS de `api.feelverse.app` no consta                                                                                                                                                |
+| 15    | Siete días de vigilancia                                                                                                                                                                                                                        | 14                  | —                                                                                                                                                                                      |
+| 16    | Apertura pública                                                                                                                                                                                                                                | 15 y decisión 5     | —                                                                                                                                                                                      |
 
 **Producción no está preparada** por tener staging sano, por haber recibido la
 aceptación estética ni por haber ensayado la recuperación: las puertas 1 y 7
@@ -677,16 +682,16 @@ públicos, el correo de producción y los propios recursos (órdenes 4, 5, 8–1
 
 ## 6 · Lo que hace falta de ti, en concreto
 
-| Para           | Intervención mínima                                                              |
-| -------------- | -------------------------------------------------------------------------------- |
-| Estética       | ✅ hecho el 09-12: nada más                                                      |
-| Nivel 4        | ✅ hecho el 09-12; sólo queda mirar la factura de diciembre cuando llegue (§2.2) |
-| Sentry         | **lo siguiente**: entrar en `sentry.io` y decir la región                        |
-| Avisos         | el sí al destino y al alcance, y pegar una clave                                 |
-| Quién responde | los datos de §2.7 y el nombre de quien valide las líneas                         |
-| Piloto         | el sí a B y, por separado, la dirección de la primera persona                    |
-| Capacidad      | el sí a una opción de §2.11 y tu sesión de OVH para el pedido                    |
-| Correo         | el sí a «en el corte, producción escribe a cada cuenta»                          |
+| Para           | Intervención mínima                                                                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estética       | ✅ hecho el 09-12: nada más                                                                                                                                |
+| Nivel 4        | ✅ hecho el 09-12. Te quedan dos clics: confirmar en el correo de OVH la baja del proyecto, ya vacío, y mirar la factura de diciembre cuando llegue (§2.2) |
+| Sentry         | **lo siguiente**: entrar en `sentry.io` y decir la región                                                                                                  |
+| Avisos         | el sí al destino y al alcance, y pegar una clave                                                                                                           |
+| Quién responde | los datos de §2.7 y el nombre de quien valide las líneas                                                                                                   |
+| Piloto         | el sí a B y, por separado, la dirección de la primera persona                                                                                              |
+| Capacidad      | el sí a una opción de §2.11 y tu sesión de OVH para el pedido                                                                                              |
+| Correo         | el sí a «en el corte, producción escribe a cada cuenta»                                                                                                    |
 
 Lo demás **no espera por ti**: el sí o no al Dúo, salir por etapas, los precios y el
 material se hablan cuando existan o cuando quieras moverlos.
@@ -699,15 +704,16 @@ cerrada que no lo esté.
 
 ## 8 · Qué cambia con el ensayo de nivel 4 — 2026-12-09
 
-- **La decisión 2 y la puerta 7 se cierran.** El ensayo se autorizó, se ejecutó y
-  se retiró el mismo día. Staging se reconstruyó entero en una caja independiente
+- **La decisión 2 y la puerta 7 se cierran.** El ensayo se autorizó y se ejecutó
+  el mismo día, y su instancia ya no existe. Staging se reconstruyó entero en una caja independiente
   desde el respaldo de R2, y se comprobaron sus seis resultados (§2.2).
 - **Quedan siete decisiones**, con su número. La siguiente en el orden hacia
   producción es la **3, Sentry**: la región. Es condición de producción y va
   antes que la capacidad (decisión 8), que depende de ella.
-- **El gasto se cerró dentro de lo autorizado:** centavos de consumo, sin
-  crédito comprado y con impuesto 0 en OVH. Sólo falta leer la factura de
-  diciembre cuando llegue.
+- **El gasto se cerró dentro de lo autorizado:** US$ 0,036 de consumo, sin
+  crédito comprado y con impuesto 0 en OVH. Quedan dos cosas tuyas: confirmar en
+  el correo de OVH la baja del proyecto, ya vacío y sin coste, y leer la factura
+  de diciembre cuando llegue.
 - **Tres hallazgos para corregir aparte** (§2.2): el push de móvil fuera de la
   puerta de aislamiento, el chequeo de versión de Prisma y el copy de la reja
   del Diario tras restablecer la contraseña.
